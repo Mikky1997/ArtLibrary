@@ -213,12 +213,15 @@ form .error:empty {display:none}
 .usage p {margin-left:16px}
 .otherUses > .usage {margin:9px 0 0 16px;font-size:13px}
 .otherUses > summary {color:#bbb}
-/* A real folder tree and a compact strip of optional repository tabs. */
-#creators {min-width:0;margin-left:0;flex:none;max-width:100%}
-#creators .repoTab {max-width:clamp(110px,11vw,176px)}
-#creators .repoTab svg {flex:none}
-#creators .addRepo {gap:5px;color:#cdcdcd}
-#creators .icon {padding:0}
+/* Local and GitHub libraries share one strip. The add button stays in view. */
+#creators {min-width:0;margin-left:0;max-width:min(47vw,calc(100% - 600px));flex:0 1 auto}
+.tabStrip {display:flex;min-width:0;overflow:hidden;gap:2px}
+#creators .libraryTab {max-width:clamp(130px,12vw,198px);gap:7px;font-size:13px;padding-inline:11px}
+#creators .libraryTab[aria-pressed=true] svg:first-child {color:var(--tint)}
+#creators .libraryTab.moving {box-shadow:inset 0 0 0 2px var(--tint)}
+#creators .addLibrary {gap:5px;color:var(--tint);padding-inline:9px;font-size:13px}
+#creators .addLibrary svg {width:17px;height:17px}
+#creators .icon {padding:0;width:27px;height:30px}
 #creators span,.repoMenu button,.repoName {overflow-wrap:anywhere}
 #source {padding:0 var(--pad) 10px;display:grid;gap:4px;font-size:13px}
 #source span {color:var(--muted)}
@@ -243,7 +246,7 @@ form .error:empty {display:none}
 .bar.loading button {pointer-events:none}
 @media(max-width:1370px){.bar {gap:7px;flex-wrap:wrap}#creators button{padding-inline:9px}.bar .search{width:auto;flex:1;min-width:130px}}
 @media(max-width:740px){.bar {gap:6px}.bar .search {order:8;flex:1 1 145px}#creators {order:7}#refresh{display:inline-flex}.bar h1{margin-right:auto}#creators button{padding-inline:8px}.bar .secondary,.bar .primary {padding:7px 9px;font-size:13px}}
-@media(max-width:500px){#creators .repoTab{max-width:114px}#creators .icon{width:26px}#creators{font-size:13px}#creators button{padding-inline:7px}.bar h1 {font-size:16px;gap:6px}.bar .brand{width:26px;height:26px}#scan svg {display:none}#scan{max-width:100px}#source .clip {white-space:normal}}
+@media(max-width:500px){#creators .libraryTab{max-width:135px}#creators .icon{width:26px}#creators{font-size:13px}#creators button{padding-inline:7px}.bar h1 {font-size:16px;gap:6px}.bar .brand{width:26px;height:26px}#scan svg {display:none}#scan{max-width:100px}#source .clip {white-space:normal}}
 #source .location {font-size:12px;overflow-wrap:anywhere}
 #activeRepo {display:none}
 @media(max-width:900px){#activeRepo {display:block;padding:10px var(--pad) 0;overflow-wrap:anywhere;font-size:12px;color:var(--muted)}}
@@ -253,3 +256,32 @@ form .error:empty {display:none}
   .grid .holder .primaryAsset {display:none}
   .grid .badge {position:static;align-self:flex-start;margin:0 0 9px 10px;font-size:11px;padding:3px 6px}
 }
+
+#creators .libraryTab svg:last-child {width:12px;color:var(--muted)}
+.repoMenu .tabLabel {text-align:left;min-width:0;flex:1}
+.repoMenu .tabLabel small {font-weight:400}
+#actionDialog .reorder {display:flex;align-items:center;gap:8px}
+.reorder span:first-child {margin-right:auto}
+#actionDialog footer .danger {margin-right:auto}
+#copyModel {min-height:33px;margin-left:auto;padding:6px 12px;font-size:13px}
+#welcome {display:grid;place-items:center;min-height:0;padding:24px;overflow:auto}
+#welcome>div {width:min(440px,100%);padding-bottom:10vh}
+#welcome h2 {font-size:28px}
+#welcome p {margin:6px 0 24px;max-width:390px}
+.welcomeBar .search,.welcomeBar #connections,.welcomeBar #refresh {display:none}
+.choices {display:grid;gap:10px}
+.choice {display:flex;gap:16px;padding:18px 16px;border:1px solid #3b3b3b;border-radius:12px;background:#222;text-align:left;line-height:1.45}
+.choice:hover,.choice:focus-visible {background:#292929;border-color:#578ad6}
+.choice>svg:first-child {width:23px;height:23px;color:var(--tint)}
+.choice>svg:last-child {color:var(--muted)}
+.choice span {flex:1}
+.choice strong {display:block;font-size:16px}
+.choice small {font-size:13px;display:block;font-weight:400;margin-top:2px}
+@media(max-width:1150px){#creators {max-width:calc(100% - 550px)}.bar .search {flex:1;min-width:110px}}
+@media(max-width:900px){#creators {order:8;max-width:100%}.bar .search{order:0}.bar {flex-wrap:wrap}#creators:has(.libraryTab:nth-child(3)){order:9}}
+@media(max-width:740px){.bar .search {order:9;min-width:140px}#creators {max-width:100%;order:7}.bar .brand {flex:none}}
+@media(max-width:540px){.bar .search {flex-basis:100%}#creators{max-width:100%}.bar #scan {max-width:96px}#welcome {padding:16px}.choice {gap:10px;padding:14px}}
+
+@media(min-width:901px){.bar h1{margin-right:10px}}
+@media(max-width:970px) and (min-width:901px){#creators{max-width:calc(100% - 570px)}}
+@media(max-width:740px){#creators .addLibrary span {display:none}}

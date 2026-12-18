@@ -120,38 +120,81 @@ class Libraries:
         self.views = {}
         # Keep user-specific checkout paths outside the project and its Git history.
         profile = profile or Path(os.getenv("LOCALAPPDATA",Path.home()))/"Art Library"/installation(root)
-        self.profile = profile/"libraries.json"
-        self.config = {"repos":{}}
-        if self.profile.is_file():
-            try:
-                saved = json.loads(self.profile.read_text(encoding="utf-8"))
-                for key, item in saved["repos"].items():
-                    if key.isdecimal():
-                        self.config["repos"][key] = dict(url=address(item["url"]), folder=item["folder"],
-                                                         checkout=item.get("checkout",""))
+        # Leave the previous single-folder profile intact, including for an open older window.
+        self.profile = profile/"tabs.json"
+        source = self.profile if self.profile.is_file() else profile/"libraries.json"
+        # Ordered by the user. Tab IDs stay the same across reorders and renames.
+        self.records = {}
+        self.last_local = ""
+        if source.is_file():
+            saved = json.loads(source.read_text(encoding="utf-8"))
+            if "tabs" in saved:
+                self.records = saved["tabs"]
+                self.last_local = saved.get("lastLocal", "")
+            else:
                 if saved.get("local"):
-                    self.config["local"] = saved["local"]
-            except (OSError,ValueError,KeyError,AttributeError,TypeError):
-                self.config = {"repos":{}}
-        try:
-            path = absolute(self.config["local"]) if self.config.get("local") else default_assets(root)
-            if path:
-                self.local(path,remember=False)
-        except (OSError,ValueError):
-            pass  # Missing drive. Offer another folder without repointing a saved library.
+                    self.records["local"] = {"path": saved["local"]}
+                self.records.update(saved.get("repos", {}))
+            for key, item in self.records.items():
+                if "url" in item:
+                    if not key.isdecimal():
+                        raise Locked("Invalid repository tab.")
+                    item["url"] = address(item["url"])
+                elif not isinstance(item.get("path"), str) or key.isdecimal():
+                    raise Locked("Invalid local folder tab.")
+        elif path := default_assets(root):
+            self.local(path, remember=False)
 
     def save(self):
         self.profile.parent.mkdir(exist_ok=True,parents=True)
         tmp = self.profile.with_suffix(".tmp-"+secrets.token_hex(5))
-        tmp.write_text(json.dumps(self.config),encoding="utf-8")
+        tmp.write_text(json.dumps({"tabs": self.records, "lastLocal": self.last_local}), encoding="utf-8")
         tmp.replace(self.profile)
+
+    def startup(self):
+        # Never contact GitHub or start a watcher for every saved tab on launch.
+        with self.lock:
+            for key in dict.fromkeys([self.last_local, *self.records]):
+                if "path" in self.records.get(key, {}):
+                    try:
+                        return self.view(key)
+                    except (OSError, ValueError):
+                        continue  # Keep disconnected drives in the tab list for retry or removal.
+        return None
 
     def tabs(self):
         with self.lock:
-            return [dict(tab=k, name=r["url"].removeprefix("https://github.com/"),
-                         folder=r["folder"], linked=bool(r.get("checkout")),
-                         access=("Write" if self.views[k].write else "Read") if k in self.views else "")
-                    for k,r in self.config["repos"].items()]
+            result = []
+            for key, item in self.records.items():
+                view = self.views.get(key)
+                if "path" in item:
+                    path = Path(item["path"])
+                    title = (path.parent.name if path.name.casefold()=="assets" else "") or path.name or str(path)
+                    result.append(dict(tab=key, kind="local", name=item.get("alias") or title,
+                                       title=title, directory=str(path), access="Write"))
+                else:
+                    title = item["url"].removeprefix("https://github.com/")
+                    result.append(dict(tab=key, kind="github", name=item.get("alias") or title.split("/")[-1],
+                                       title=title, folder=item["folder"], linked=bool(item.get("checkout")),
+                                       access=("Write" if view.write else "Read") if view else ""))
+            return result
+
+    def arrange(self, req):
+        with self.lock:
+            key = req["tab"]
+            if key not in self.records:
+                raise Locked("This tab has been closed.")
+            order = req.get("order", list(self.records))
+            if not isinstance(order, list) or len(order)!=len(self.records) or set(order)!=self.records.keys():
+                raise Locked("The list of tabs changed. Refresh before reordering.")
+            if "name" in req:
+                name = req["name"].strip()
+                if len(name)>60 or any(ord(c)<32 for c in name):
+                    raise Locked("Choose a tab name up to 60 characters long.")
+                self.records[key]["alias"] = name
+            self.records = {k:self.records[k] for k in order}
+            self.save()
+            return {"tabs": self.tabs()}
 
     def replace(self, key, view=None):
         with self.lock:
@@ -164,13 +207,45 @@ class Libraries:
                     view.catalog.before_write = lambda: self.check_current(view)
 
     def local(self, path, remember=True):
-        catalog = Catalog(project_root(path),path)
+        path = absolute(str(path))
         with self.lock:
+            for key, item in self.records.items():
+                if "path" in item and Path(item["path"]) == path:
+                    return self.select({"tab": key})
+            key = "local" if not self.records and not self.profile.exists() else "folder-"+secrets.token_hex(8)
+            catalog = Catalog(project_root(path),path)
+            self.replace(key,View(key,catalog=catalog,write=True))
+            self.records[key] = {"path":str(path)}
+            self.last_local = key
             if remember:
-                self.config["local"] = str(path)
                 self.save()
-            self.replace("local",View("local",catalog=catalog,write=True))
-        return {"tab":"local"}
+            return {"tab":key}
+
+    def select(self, req):
+        key = req["tab"]
+        if key.isdecimal():
+            return self.open_repo({"tab":key})
+        with self.lock:
+            self.view(key)
+            if self.last_local != key:
+                self.last_local = key
+                self.save()
+            return {"tab":key}
+
+    def destination(self, req):
+        key = req["tab"]
+        if key.isdecimal():
+            if not self.records.get(key,{}).get("checkout"):
+                raise ReadOnly("Link a writable checkout first.")
+            self.open_repo({"tab":key})
+        view = self.view(key)
+        if not view.catalog or not view.write:
+            raise ReadOnly("Choose a writable folder or linked checkout.")
+        lib = view.catalog
+        with lib.lock:
+            lib.refresh()
+            return dict(tab=key, scope=view.scope, directory=str(lib.assets), branch=view.branch,
+                        folders=lib.folders, label=lib.assets.name)
 
     def connect(self,url,key=None):
         with self.auth:
@@ -188,36 +263,42 @@ class Libraries:
 
     def options(self,req):
         key = req.get("tab")
-        url = self.config["repos"][key]["url"] if key else address(req["url"])
+        url = self.records[key]["url"] if key else address(req["url"])
         meta = self.connect(url,key)
         root = self.api.root_tree(url,meta["default_branch"])
         folder = req.get("folder","")
         names = sorted(directories(self.api,url,descend(self.api,url,root,folder)),key=str.casefold)
-        saved = self.config["repos"].get(str(meta["id"]))
+        saved = self.records.get(str(meta["id"]))
         return dict(url=url,tab=str(meta["id"]),folders=names,folder=folder,existing=bool(saved),
                     suggested=saved["folder"] if saved else next((n for n in names if n in ("assets","Assets")),""),
                     canWrite=bool(meta["permissions"].get("push")) and not meta.get("archived"))
 
     def open_repo(self,req):
         key = req.get("tab")
-        stored = self.config["repos"].get(key)
-        if key and not stored:
+        stored = self.records.get(key)
+        if key and (not stored or "url" not in stored):
             raise Locked("This tab is no longer open.")
         url = stored["url"] if stored else address(req["url"])
         meta = self.connect(url,key)
         key = str(meta["id"])
-        stored = self.config["repos"].get(key,{})
+        stored = self.records.get(key,{})
         folder = req.get("folder",stored.get("folder"))
         writable = bool(meta["permissions"].get("push")) and not meta.get("archived")
         link = req.get("checkout",stored.get("checkout",""))
         if not writable:
             if req.get("checkout"):
-                raise ReadOnly("Read access only. Copy to My Library to make changes.")
+                raise ReadOnly("Read access only. Copy to a local folder to make changes.")
             link = ""
         if link:
             path = absolute(link)
             branch, head = checkout(path,url)
-            catalog = Catalog(project_root(path/folder_path(folder)),inside(path,path/folder_path(folder)))
+            directory = inside(path,path/folder_path(folder))
+            current = self.views.get(key)
+            if (current and current.catalog and current.catalog.assets == directory
+                    and current.branch == branch and current.head == head and stored.get("checkout")==link
+                    and current.catalog.assets.is_dir()):
+                return dict(tab=key)
+            catalog = Catalog(project_root(directory),directory)
             view = View(key,catalog=catalog,write=True,branch=branch,head=head)
         else:
             branch = meta["default_branch"]
@@ -232,10 +313,10 @@ class Libraries:
                 return dict(tab=key)
             view = View(key,remote=Remote(self.api,url,key,root,folder),write=writable,branch=branch)
         with self.lock:
-            if req.get("tab") and self.config["repos"].get(key) is not stored:
+            if req.get("tab") and self.records.get(key) is not stored:
                 view.close()
                 raise Locked("This tab changed. Reopen it.")
-            self.config["repos"][key] = dict(url=url,folder=folder,checkout=link)
+            self.records[key] = dict(url=url,folder=folder,checkout=link,alias=stored.get("alias",""))
             self.save()
             self.replace(key,view)
         return dict(tab=key)
@@ -243,20 +324,22 @@ class Libraries:
     def remove(self,req):
         with self.lock:
             key = req["tab"]
-            del self.config["repos"][key]
-            self.save()
+            del self.records[key]
             self.replace(key)
-            if not self.config["repos"]:
+            if self.last_local == key:
+                self.last_local = ""
+            self.save()
+            if not any("url" in item for item in self.records.values()):
                 self.api = None
-        return {"removed":True}
+            return {"removed":True, "tabs":self.tabs()}
 
     def check_current(self,view):
         # An import, usage scan or dependency download can outlive an open tab or branch.
         # No network access here. Recheck Git locally immediately before touching files.
         if self.views.get(view.key) is not view:
             raise Locked("That library changed. Open it again.")
-        if view.key != "local":
-            stored = self.config["repos"][view.key]
+        if view.catalog and view.key.isdecimal():
+            stored = self.records[view.key]
             path = absolute(stored["checkout"])
             if (checkout(path,stored["url"]) != (view.branch,view.head)
                     or inside(path,path/folder_path(stored["folder"])) != view.catalog.assets):
@@ -265,12 +348,16 @@ class Libraries:
     def view(self,key,scope=None,*,edit=False):
         with self.lock:
             view = self.views.get(key)
+            if not view and scope is None and "path" in self.records.get(key,{}):
+                path = absolute(self.records[key]["path"])
+                view = View(key, catalog=Catalog(project_root(path),path), write=True)
+                self.replace(key,view)
             if not view or (scope is not None and view.scope != scope):
                 raise Locked("That library changed. Open it again.")
             if edit and (not scope or not view.catalog or not view.write):
                 raise ReadOnly("This view is read only. Choose a writable library.")
-            if key!="local" and edit:
-                stored = self.config["repos"][key]
+            if key.isdecimal() and edit:
+                stored = self.records[key]
                 meta = self.connect(stored["url"],key)
                 if not meta["permissions"].get("push") or meta.get("archived"):
                     self.replace(key)

@@ -230,7 +230,7 @@ class Remote:
                 self.items[uid].update(info, inspected=True)
         return data, PurePosixPath(name).suffix[1:].upper()
 
-    def copy(self, req, lib):
+    def copy(self, req, lib, check_source=lambda: None):
         """Download only a selected file and verified dependencies into a new location."""
         uid = req["id"]
         name = self.check(uid,req["version"])
@@ -246,53 +246,98 @@ class Remote:
         linked.update(self.effects.get(name,[]))
         if len(linked)>499 or len(data)+sum(self.files[n]["size"] for n in linked)>MAX_BYTES:
             raise Locked("Choose a smaller package. Copies support up to 500 files and 256 MiB.")
-        base = path.parent
-        while any(not PurePosixPath(n).is_relative_to(base) for n in linked):
-            if base == base.parent:
-                raise Locked("Invalid dependency path.")
-            base = base.parent
-        target = req["folder"]
-        with lib.lock:
-            lib.refresh(True)
-            dest = lib.target(target)
-        if req.get("subfolder"):
-            dest = inside(lib.assets, dest / valid_name(req["subfolder"]))
-        if row.get("effect"):
-            dest = inside(lib.assets, dest / valid_name(path.parent.name))
-        main = dest / path.relative_to(base)
-        payload = {path.relative_to(base).as_posix():data}
-        for dep in sorted(linked):
-            part = self._load(dep,verify=True)[0]
-            if PurePosixPath(dep).suffix.lower() in effects.SOURCES:
-                old = "res://" + posixpath.join(self.folder,str(base)) + "/"
-                new = "res://" + dest.relative_to(lib.root).as_posix() + "/"
-                part = part.replace(old.encode(),new.encode())
-            payload[PurePosixPath(dep).relative_to(base).as_posix()] = part
-        if row.get("effect"):
-            effects.validate_effect(payload, "res://"+dest.relative_to(lib.root).as_posix())
-        if row["format"] == "GLB":
-            settings = {k:info[k] for k in ("turn","tints") if info.get(k)}
-            if maps:
-                settings["textures"] = [dict(file=m["name"],role=m["role"]) for m in maps]
-            if settings:
-                payload[path.relative_to(base).as_posix()+".studio.json"] = json.dumps(settings).encode()
-        if len({n.casefold() for n in payload}) != len(payload):
-            raise Locked("Some package filenames conflict on Windows.")
-        with lib.lock:
-            lib.target(target)
-            inside(lib.assets,dest)
-            if Path(str(main)+".studio.json").exists():
-                raise FileExistsError("Model settings exist here. Choose a different destination.")
-            with tempfile.TemporaryDirectory(dir=lib.target(target),prefix=".incoming-") as tmp:
-                pairs = []
-                for key, content in payload.items():
-                    rel = folder_path(key)
-                    stage = Path(tmp) / rel
-                    stage.parent.mkdir(exist_ok=True,parents=True)
-                    stage.write_bytes(content)
-                    pairs.append((stage, inside(lib.assets,dest/rel)))
-                lib.before_write()
-                move_set(lib.root,pairs)
-            lib.last_scan = -1
-            return dict(id=lib.asset_id(main,True), category="/".join(main.parent.relative_to(lib.assets).parts),
-                        path=main.relative_to(lib.assets).as_posix())
+        return install(req,lib,row,path,data,info,maps,linked,self.folder,
+                       lambda dep:self._load(dep,verify=True)[0],check_source)
+
+
+def copy_local(source, req, lib, check_source):
+    """Take a consistent copy of the selected artwork. Release the source lock before
+    entering the destination lock, including for simultaneous A-to-B and B-to-A copies."""
+    with source.lock:
+        source.refresh(True)
+        row = source.rows.get(req["id"])
+        if (not row or row["version"] != req["version"] or row["path"] != req["path"]):
+            raise Locked("This asset changed. Refresh the source before copying.")
+        if row.get("error") or row.get("missing"):
+            raise Locked("Check the source files before copying.")
+        path = PurePosixPath(row["path"])
+        maps = [m for m in row.get("maps",[]) if "id" in m and not m.get("extracted")]
+        linked = {m["path"] for m in maps}
+        linked.update((path.parent / n).as_posix() for n in row.get("sources", []))
+        if len(linked)>499:
+            raise Locked("A package can contain at most 500 files.")
+        payload = {}
+        remaining = MAX_BYTES
+        for name in [row["path"],*sorted(linked)]:
+            file = inside(source.assets,source.assets/folder_path(name))
+            before = file.stat()
+            if before.st_size > remaining:
+                raise Locked("Choose a smaller package. Copies support up to 256 MiB.")
+            data = file.read_bytes()
+            after = file.stat()
+            if (before.st_mtime_ns != after.st_mtime_ns or len(data)!=before.st_size):
+                raise Locked("A source file changed. Try copying again.")
+            remaining -= len(data)
+            if file.suffix.lower() in MEDIA:
+                inspect_file(io.BytesIO(data),file.suffix.lower(),len(data),verify=True)
+            payload[name] = data
+        source.refresh(True)
+        if source.rows.get(row["id"]) != row:
+            raise Locked("The source asset changed. Refresh and try again.")
+    return install(req,lib,row,path,payload[row["path"]],row,maps,linked,
+                   source.prefix.rstrip("/"),payload.__getitem__,check_source)
+
+
+def install(req, lib, row, path, data, info, maps, linked, prefix, read, check_source):
+    """Both disk and GitHub copies use the same destination checks and staging."""
+    base = path.parent
+    while any(not PurePosixPath(n).is_relative_to(base) for n in linked):
+        if base == base.parent:
+            raise Locked("Invalid dependency path.")
+        base = base.parent
+    target = req["folder"]
+    with lib.lock:
+        lib.refresh(True)
+        dest = lib.target(target)
+    if req.get("subfolder"):
+        dest = inside(lib.assets, dest / valid_name(req["subfolder"]))
+    if row.get("effect"):
+        dest = inside(lib.assets, dest / valid_name(path.parent.name))
+    main = dest / path.relative_to(base)
+    payload = {path.relative_to(base).as_posix():data}
+    for dep in sorted(linked):
+        part = read(dep)
+        if PurePosixPath(dep).suffix.lower() in effects.SOURCES:
+            old = "res://" + posixpath.join(prefix,str(base)) + "/"
+            new = "res://" + dest.relative_to(lib.root).as_posix() + "/"
+            part = part.replace(old.encode(),new.encode())
+        payload[PurePosixPath(dep).relative_to(base).as_posix()] = part
+    if row.get("effect"):
+        effects.validate_effect(payload, "res://"+dest.relative_to(lib.root).as_posix())
+    if row["format"] in ("GLB","FBX"):
+        settings = {k:info[k] for k in ("turn","tints","finish") if k in info}
+        if maps and row["format"] == "GLB":
+            settings["textures"] = [dict(file=m["name"],role=m["role"]) for m in maps]
+        if settings:
+            payload[path.relative_to(base).as_posix()+".studio.json"] = json.dumps(settings).encode()
+    if len({n.casefold() for n in payload}) != len(payload):
+        raise Locked("Some package filenames conflict on Windows.")
+    with lib.lock:
+        lib.target(target)
+        inside(lib.assets,dest)
+        if Path(str(main)+".studio.json").exists():
+            raise FileExistsError("Model settings exist here. Choose a different destination.")
+        with tempfile.TemporaryDirectory(dir=lib.target(target),prefix=".incoming-") as tmp:
+            pairs = []
+            for key, content in payload.items():
+                rel = folder_path(key)
+                stage = Path(tmp) / rel
+                stage.parent.mkdir(exist_ok=True,parents=True)
+                stage.write_bytes(content)
+                pairs.append((stage, inside(lib.assets,dest/rel)))
+            check_source()
+            lib.before_write()
+            move_set(lib.root,pairs)
+        lib.last_scan = -1
+        return dict(id=lib.asset_id(main,True), category="/".join(main.parent.relative_to(lib.assets).parts),
+                    path=main.relative_to(lib.assets).as_posix())

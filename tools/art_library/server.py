@@ -1,9 +1,12 @@
-"""Local-only gallery. Run directly in development, or from assets/Studio/Open Studio.exe."""
+"""Local Art Library. Open the browser by default, or run just the loopback server."""
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import threading
+import http.client
+import webbrowser
 import io
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +23,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)
+from sharing import copy_local
 from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
 from bundles import purpose
 from libraries import Libraries, ReadOnly, absolute, default_assets, installation, picker
@@ -38,19 +42,24 @@ class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = False
     request_queue_size = 32
 
-    def __init__(self, root, port=8766, *, profile=None, api=None):
+    def __init__(self, root, port=8767, *, profile=None, api=None):
         self.root = Path(root).resolve()
         self.identity = installation(self.root)
-        self.libraries = Libraries(self.root,profile,api)
         self.token = secrets.token_urlsafe(32)
         self.last_seen = time.monotonic()
         self.thumbs = lru_cache(maxsize=256)(lambda path, version: thumbnail(path))
         super().__init__(("127.0.0.1", port), Handler)
+        try:
+            self.libraries = Libraries(self.root,profile,api)
+        except Exception:
+            super().server_close()
+            raise
         self.address = f"127.0.0.1:{self.server_port}"
         self.url = "http://" + self.address
 
     def server_close(self):
-        self.libraries.close()
+        if hasattr(self,"libraries"):
+            self.libraries.close()
         super().server_close()
 
 
@@ -122,6 +131,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": "Use the local Art Library address."}, 403)
         url = urlsplit(self.path)
         args = parse_qs(url.query)
+        srv.last_seen = time.monotonic()
         hub = srv.libraries
         key = args.get("tab", ["local"])[0]
         scope = args.get("scope", [""])[0]
@@ -131,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"error": "Refresh the gallery before importing."}, 403)
             name = args.get("name", [""])[0]
             if url.path in {"/api/pick","/api/local","/api/options","/api/open","/api/remove",
+                            "/api/select","/api/arrange","/api/destination",
                             "/api/change","/api/copy","/api/scan"}:
                 size=int(self.headers.get("Content-Length","-1"))
                 if not 0 < size <= 65536:
@@ -145,15 +156,21 @@ class Handler(BaseHTTPRequestHandler):
                     if request.get("detect"):
                         path = default_assets(path) or path
                     return self.json(hub.local(path))
-                configs={"/api/open":hub.open_repo, "/api/remove":hub.remove, "/api/options":hub.options}
+                configs={"/api/open":hub.open_repo, "/api/remove":hub.remove, "/api/options":hub.options,
+                         "/api/arrange":hub.arrange, "/api/select":hub.select, "/api/destination":hub.destination}
                 if url.path in configs:
                     return self.json(configs[url.path](request))
                 if url.path == "/api/copy":
                     view = hub.view(key,scope)
-                    if not view.remote:
-                        raise ValueError("Open a GitHub preview first.")
                     dest = hub.view(request["destination"],request["destinationScope"],edit=True)
-                    result = view.remote.copy(request,dest.catalog)
+                    if view is dest or (view.catalog and view.catalog.assets == dest.catalog.assets):
+                        raise ValueError("Choose a different library as the destination.")
+                    def check_source():
+                        hub.check_current(view)
+                    if view.remote:
+                        result = view.remote.copy(request,dest.catalog,check_source)
+                    else:
+                        result = copy_local(view.catalog,request,dest.catalog,check_source)
                     return self.json(result,201)
                 view = hub.view(key,scope,edit=True)
                 lib = view.catalog
@@ -194,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             filename, kind = STATIC[url.path]
             return self.file(HERE / filename, kind)
         elif url.path == "/api/identity":
-            return self.json(dict(root=srv.identity,version=2))
+            return self.json(dict(root=srv.identity,version=3))
         elif url.path=="/api/usage":
             view = hub.view(key,scope)
             if not view.catalog:
@@ -207,10 +224,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(dict(report,pending=pending),tag=tag)
             return
         elif url.path == "/api/library":
-            srv.last_seen = time.monotonic()
-            if key=="local" and key not in hub.views:
-                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True,root=str(srv.root)))
-            view = hub.view(key)
+            view = hub.view(key) if "tab" in args else hub.startup()
+            if view is None:
+                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True))
             snapshot = view.snapshot("refresh" in args)
             tabs=hub.tabs()
             signature=hashlib.sha256(json.dumps([tabs,snapshot["project"]]).encode()).hexdigest()[:16]
@@ -267,6 +283,20 @@ class Handler(BaseHTTPRequestHandler):
     do_POST = do_GET
 
 
+def existing_browser_server(root, port):
+    """Reuse only a matching Art Library installation, never another local service."""
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
+    try:
+        conn.request("GET", "/api/identity")
+        response = conn.getresponse()
+        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=3):
+            return f"http://127.0.0.1:{port}/"
+    except (OSError, ValueError, http.client.HTTPException):
+        pass
+    finally:
+        conn.close()
+
+
 def main():
     parser = argparse.ArgumentParser()
     default = Path(sys.executable).resolve().parent if FROZEN else HERE.parents[1]
@@ -276,15 +306,32 @@ def main():
     parser.add_argument("--profile",type=Path)
     parser.add_argument("--port",type=int)
     parser.add_argument("--capture", type=Path, help="Capture the offscreen Windows window and exit.")
-    parser.add_argument("--no-open", action="store_true", help="Run only the development HTTP server.")
-    parser.add_argument("--idle-seconds", type=int, help="Stop the development server when idle.")
+    parser.add_argument("--no-open", action="store_true", help="Serve the web app without opening a browser.")
+    parser.add_argument("--desktop", action="store_true", help="Use the optional WebView2 window.")
+    parser.add_argument("--idle-seconds", type=int, help="Stop the local server when idle.")
     args = parser.parse_args()
     root = args.root.resolve()
-    port = args.port if args.port is not None else (8766 if args.no_open else 0)
-    with LocalServer(root, port, profile=args.profile) as server:
+    desktop_mode = (args.desktop or args.capture) and not args.no_open
+    browser_mode = not desktop_mode and not args.no_open
+    port = args.port if args.port is not None else (0 if desktop_mode else 8767)
+    try:
+        listener = LocalServer(root, port, profile=args.profile)
+    except OSError as error:
+        if not browser_mode or error.errno not in (errno.EADDRINUSE, 10048):
+            raise
+        existing = existing_browser_server(root, port) if not args.profile else None
+        if existing:
+            webbrowser.open(existing)
+            return
+        listener = LocalServer(root, 0, profile=args.profile)
+    with listener as server:
         if sys.stdout:
             print("Art Library running at " + server.url, flush=True)
-        if not args.no_open:
+        if browser_mode:
+            webbrowser.open(server.url + "/")
+            if args.idle_seconds is None:
+                args.idle_seconds = 1800
+        if desktop_mode:
             desktop = (HERE if FROZEN else HERE.parents[1]/".art-cache"/"gallery")/"desktop"
             profile = server.libraries.profile.parent/"WebView"
             command = [str(desktop/"ArtLibraryWindow.exe"),server.url,str(profile.resolve())]

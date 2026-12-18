@@ -2,6 +2,7 @@ import {createElement,LockKeyhole,ChevronDown,MoreHorizontal,FileSearch} from 'l
 
 export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
   let report, previous, usageTag, checking=false;
+  const undoByScope=new Map();
   const scan=$('#scan'), dialog=$('#actionDialog');
   const lock=()=>createElement(LockKeyhole);
   const action=(name,perform,cls='secondary')=>{
@@ -41,8 +42,8 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
   async function run() {
     if(!snapshot()?.project || checking)return;
     checking=true;
+    const {tab,scope}=snapshot();
     try {
-      const {tab,scope}=snapshot();
       const response=await fetch('/api/usage?'+new URLSearchParams({tab,scope}),{cache:'no-store',headers:usageTag?{'If-None-Match':usageTag}:{}});
       if(snapshot().scope!==scope||response.status===304)return;
       if(!response.ok)throw Error();
@@ -53,13 +54,15 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
       status();
       redraw();
     } catch {
-      report=null;usageTag=null;status();
+      if(snapshot().scope===scope){report=null;usageTag=null;status()}
     } finally {checking=false}
   }
   async function rebuild(){
+    const {scope}=snapshot();
     close();
     try {
       await post('scan',{});
+      if(snapshot().scope!==scope)return;
       usageTag=null;
       report={pending:true,issues:[],missing:[],uses:{}};
       status();redraw();
@@ -102,25 +105,32 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
       'No saved references found.'));
     modal('Where Used',lines,[action('Rebuild',rebuild),action('Close',close)]);
   }
-  function undo(token) {
+  function undo(token,scope) {
+    undoByScope.set(scope,token);
+    if(snapshot()?.scope!==scope)return;
     const el=$('#undoBar');
     el.hidden=false;
     el.replaceChildren(tag('span','','Moved to Trash'),action('Undo',async()=>{
       try {
         const result=await post('change',{},JSON.stringify({action:'undo',undo:token}));
+        undoByScope.delete(scope);
+        if(snapshot().scope!==scope)return;
         el.hidden=true;
         await changed(result);
         toast(result.message);
       } catch(err) {toast(err.message)}
-    }),action('Dismiss',()=>{el.hidden=true},''));
+    }),action('Dismiss',()=>{undoByScope.delete(scope);el.hidden=true},''));
   }
   async function apply(row,type,extra={}) {
     close();
     if (previous) return;
+    const {scope}=snapshot();
     previous=row.id;
     const body={action:type,id:row.id,version:row.version,path:row.path,...extra};
     try {
       const result=await post('change',{},JSON.stringify(body));
+      if(result.undo)undo(result.undo,scope);
+      if(snapshot().scope!==scope)return;
       if (result.conflict) {
         const c=result.conflict;
         const options=[action('Cancel',close),action('Keep Both',()=>apply(row,type,{choice:'both',previous:c.version}),'primary')];
@@ -133,8 +143,7 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
         ],options);
         return;
       }
-      if (result.undo) undo(result.undo);
-      else toast(result.message);
+      if (!result.undo)toast(result.message);
       await changed(result);
       if (report) await run(false);
     } catch(err) {
@@ -200,6 +209,8 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
   function reset() {
     report=null;usageTag=null;
     $('#undoBar').hidden=true;
+    const scope=snapshot()?.scope;
+    if(undoByScope.has(scope))undo(undoByScope.get(scope),scope);
   }
   return {details,mark,run,status,reset};
 }

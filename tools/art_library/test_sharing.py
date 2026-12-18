@@ -12,7 +12,8 @@ from unittest.mock import patch
 from changes import Locked
 from github import GitHub, address
 from libraries import Libraries, ReadOnly
-from server import LocalServer
+from server import LocalServer, existing_browser_server, main
+from sharing import copy_local
 from test_catalog import image, model
 from test_workflow import package
 
@@ -111,7 +112,7 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(first.snapshot()["items"][0]["path"],"Pets/Fox.glb")
         self.assertEqual(len(self.open(folder="").snapshot()["items"]),2)
         self.assertEqual(self.open(folder="Game/art").snapshot()["items"][0]["path"],"Paint.png")
-        self.assertEqual(len(self.hub.tabs()),1)
+        self.assertEqual([tab["kind"] for tab in self.hub.tabs()],["local","github"])
         with self.assertRaises(Locked):
             self.hub.view(first.key,first.scope)
         self.assertFalse(self.api.reads)
@@ -120,7 +121,7 @@ class RepositoryTests(unittest.TestCase):
         restored=Libraries(self.root,self.root/"profile",self.api)
         self.addCleanup(restored.close)
         self.assertFalse(self.api.calls)
-        self.assertEqual(restored.tabs()[0]["folder"],"Game/art")
+        self.assertEqual(restored.tabs()[1]["folder"],"Game/art")
         with self.assertRaisesRegex(Locked,"Access lost"):
             restored.open_repo(dict(tab=first.key))
         restored.remove(dict(tab=first.key))
@@ -248,6 +249,120 @@ class RepositoryTests(unittest.TestCase):
             self.hub.view(tab.key,tab.scope,edit=True)
         self.assertTrue(self.open(1).remote)
         self.assertEqual(git(checkout,"rev-list","--count","HEAD").strip(),b"1")
+
+    def test_saved_tabs_legacy_migration_reorder_and_close(self):
+        legacy = self.hub.profile.parent/"libraries.json"
+        legacy.parent.mkdir(parents=True,exist_ok=True)
+        legacy.write_text(json.dumps({"local":str(self.root/"assets"),
+                                      "repos":{"1":{"url":URLS[0],"folder":"assets","checkout":""}}}))
+        api = Fixture()
+        api.offline = True
+        hub = Libraries(self.root,legacy.parent,api)
+        self.addCleanup(hub.close)
+        self.assertFalse(hub.views)
+        first = hub.startup()
+        self.assertEqual(first.catalog.assets,self.root/"assets")
+        other = self.root/"Project B/Art"
+        other.mkdir(parents=True)
+        key = hub.local(other)["tab"]
+        self.assertEqual(key,hub.local(other)["tab"])
+        order = [key,"1",first.key]
+        hub.arrange(dict(tab=key,name="Custom art",order=order))
+        with self.assertRaises(Locked):
+            hub.arrange(dict(tab=key,order=[key,key,first.key]))
+        restored = Libraries(self.root,legacy.parent,api)
+        self.addCleanup(restored.close)
+        self.assertEqual(restored.startup().key,key)
+        self.assertEqual([t["tab"] for t in restored.tabs()],order)
+        self.assertEqual(restored.tabs()[0]["name"],"Custom art")
+        self.assertFalse(api.calls)
+        for k in order:
+            restored.remove({"tab":k})
+        blank = Libraries(self.root,legacy.parent,api)
+        self.addCleanup(blank.close)
+        self.assertIsNone(blank.startup())
+        self.assertFalse(blank.tabs())
+        self.assertTrue(legacy.is_file() and other.is_dir() and (self.root/"assets").is_dir())
+
+    def test_same_name_reorder_and_stale_destination_during_copy(self):
+        src=self.root/"assets/Pets"
+        (src/"wolf.glb").write_bytes(model())
+        (src/"wolf.glb.studio.json").write_text(json.dumps(dict(textures=[dict(file="fur.png",role="Base color")])))
+        (src/"fur.png").write_bytes(image())
+        (src/"wolf.glb.import").write_text("project-specific")
+        row,=self.local.snapshot()["items"]
+        one,two=(self.root/n/"Art" for n in ["One","Two"])
+        for p in (one,two):
+            p.mkdir(parents=True)
+        a,b=(self.hub.local(p)["tab"] for p in [one,two])
+        primary=self.hub.view(a)
+        def reorder():
+            self.hub.arrange({"tab":a,"order":[b,"local",a],"name":"New tab name"})
+        copy_local(self.local.catalog,dict(row,folder=""),primary.catalog,reorder)
+        self.assertEqual((one/"fur.png").read_bytes(),image())
+        self.assertFalse((one/"wolf.glb.import").exists())
+        self.assertEqual(primary.snapshot(True)["items"][0]["textures"],1)
+        self.assertTrue((src/"wolf.glb").is_file())
+        with self.assertRaises(FileExistsError):
+            copy_local(self.local.catalog,dict(row,folder=""),primary.catalog,reorder)
+        previous=self.hub.view(b)
+        def reopen():
+            self.hub.remove(dict(tab=b))
+            self.hub.local(two)
+        with self.assertRaisesRegex(Locked,"changed"):
+            copy_local(self.local.catalog,dict(row,folder=""),previous.catalog,reopen)
+        self.assertFalse(list(two.iterdir()))
+        with self.assertRaises(Locked):
+            self.hub.view(b,previous.scope,edit=True)
+        (src/"fur.png").unlink()
+        with self.assertRaises(Locked):
+            copy_local(self.local.catalog,dict(row,folder=""),primary.catalog,reorder)
+
+    def test_local_fbx_effect_and_game_records(self):
+        projects=[]
+        for name in ("A","B"):
+            root=self.root/name
+            (root/"assets/Visual Effects").mkdir(parents=True)
+            (root/"project.godot").write_text("config_version=5")
+            projects.append(self.hub.view(self.hub.local(root/"assets")["tab"]))
+        origin,target=projects
+        a,b=origin.catalog.assets,target.catalog.assets
+        (a/"Cat.fbx").write_bytes(b'FBXHeaderExtension: FBXVersion: 7400 Geometry Vertices "Cat.fbm/eyes.png"')
+        (a/"Cat.fbm").mkdir()
+        (a/"Cat.fbm/eyes.png").write_bytes(image())
+        (a.parent/"only_a.tscn").write_text('[gd_scene format=3]\\n[ext_resource path="res://assets/Cat.fbx" id="a"]')
+        fire=a/"Visual Effects/Fire"
+        fire.mkdir()
+        (fire/"Preview.mp4").write_bytes(b"0000ftypisom")
+        (fire/"Fire.tscn").write_bytes(b'[gd_scene]\\n[ext_resource path="res://assets/Visual Effects/Fire/Smoke.png"]')
+        (fire/"Smoke.png").write_bytes(image())
+        for row in origin.catalog.snapshot(True)["items"]:
+            effect=row.get("effect")
+            copy_local(origin.catalog,dict(row,folder="Visual Effects" if effect else "",
+                                           subfolder="Approved" if effect else ""),target.catalog,lambda:None)
+        self.assertEqual((b/"Cat.fbm/eyes.png").read_bytes(),image())
+        self.assertIn("res://assets/Visual Effects/Approved/Fire/Smoke.png",
+                      (b/"Visual Effects/Approved/Fire/Fire.tscn").read_text())
+        self.assertNotEqual(origin.changes.index.path,target.changes.index.path)
+        for project,used in ((origin,True),(target,False)):
+            report=project.changes.check()
+            uid=next(r["id"] for r in project.catalog.rows.values() if r["format"]=="FBX")
+            self.assertEqual(bool(report["uses"].get(uid)),used)
+
+    def test_web_launch_reuses_only_this_installation(self):
+        Thread(target=self.server.serve_forever,daemon=True).start()
+        self.addCleanup(self.server.shutdown)
+        port=self.server.server_port
+        self.assertIsNone(existing_browser_server(self.root/"other",port))
+        with patch("server.webbrowser.open") as launch, patch("sys.argv",[
+                "server.py","--root",str(self.root),"--port",str(port)]):
+            main()
+            launch.assert_called_once_with(self.server.url+"/")
+        with patch("server.webbrowser.open") as launch, patch("sys.argv",[
+                "server.py","--root",str(self.root),"--profile",str(self.root/"browser"),
+                "--port","0","--idle-seconds","1"]):
+            main()
+            self.assertTrue(launch.call_args.args[0].startswith("http://127.0.0.1:"))
 
     def test_transport_contract(self):
         data=image()

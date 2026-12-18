@@ -43,14 +43,15 @@ def run(temp,game,browser):
         button=lambda name:page.get_by_role("button",name=name,exact=True)
         if not game:
             assert initial["empty"]
-            expect(page.locator("#actionDialog")).to_contain_text("Open My Library")
+            expect(page.locator("#welcome")).to_be_visible()
+            button("Open local folder").click()
             page.screenshot(path=OUT/"first-run.png")
             (temp/"assets").mkdir()
             page.get_by_label("Local folder",exact=True).fill(str(temp))
             button("Open folder").click()
             expect(page.locator("#actionDialog")).to_be_hidden()
             assert not (temp/"assets/Studio").exists()
-        button("My Library").wait_for()
+        page.locator(".libraryTab.local[aria-pressed=true]").wait_for()
         folder=temp/"assets/Pets"
         folder.mkdir()
         button("Pets").click()

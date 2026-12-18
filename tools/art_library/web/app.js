@@ -213,7 +213,7 @@ function modelTools() {
       note.textContent=isolated?label+' · Geometry only'+(rowEye(label)?' · Godot draws the irises and pupils.':''):'';
       const copy=$('#copyModel');
       if(copy) {
-        copy.textContent=isolated?'Copy whole model':'Copy to My Library';
+        copy.textContent=isolated?'Copy whole model':'Copy to library';
         copy.title=copy.textContent;
         copy.setAttribute('aria-label',copy.textContent);
       }
@@ -254,7 +254,7 @@ function details(row) {
   const note=tag('p','partNote');note.id='partNote';note.hidden=true;
   detail.append(note,title,facts,location);
   if (!peer) actions.details(detail,row);
-  else shares.addCopy(detail,row);
+  shares.addCopy(detail,row);
   if(row.effect) {
     const src=tag('details','maps');
     src.append(tag('summary','',row.sources.length?count(row.sources.length,'source file'):'Recording only'));
@@ -397,11 +397,15 @@ function folders() {
 }
 function draw(resetScroll=false) {
   if (!library) return;
-  shares.tabs(library);
+  $('main').hidden=!!library.empty;
+  $('#welcome').hidden=!library.empty;
+  $('.bar').classList.toggle('welcomeBar',!!library.empty);
+  if(library.empty)$('#startChoices').replaceChildren(shares.choices());
   const readonly=peer||library.empty;
   $('#newFolder').hidden=$('#import').hidden=!!readonly;
   $('#scan').hidden=!library.project;
   search.disabled=!!library.empty;
+  shares.tabs(library);
   search.placeholder=peer?'Search repository':'Search library';
   const q=search.value.trim().toLowerCase();
   if(!library.folders.includes(category))category='';
@@ -438,13 +442,9 @@ function draw(resetScroll=false) {
   results.scrollTop=resetScroll?0:pos;
   empty.hidden=!!visibleRows.length;
   if (!empty.hidden) {
-    const message=library.empty?'Open a local folder':q?'No matching assets':'This folder is empty';
+    const message=q?'No matching assets':'This folder is empty';
     empty.replaceChildren(icon(q?Search:FolderOpen),tag('strong','',message));
-    if(library.empty) {
-      const choose=button('primary','Choose folder',()=>shares.local(true));
-      choose.textContent='Choose folder';
-      empty.append('Your files stay on this PC.',choose);
-    } else if(q) {
+    if(q) {
       const clear=button('secondary','Clear search',()=>{search.value='';draw(true)});
       clear.textContent='Clear search';empty.append(clear);
     } else if(!peer)empty.append('Drop a file or folder here.');
@@ -463,9 +463,10 @@ async function post(path,query={},data='{}') {
   return result;
 }
 function render(data,initial=false,saved=null,reveal=null) {
-  if(data.empty)data={...data,tab:'local',items:[],folders:[],label:'My Library'};
-  if(data.scope!==library?.scope)actions.reset();
+  if(data.empty)data={...data,tab:'',items:[],folders:[],label:'Art Library'};
+  const changed=data.scope!==library?.scope;
   library=data;
+  if(changed)actions.reset();
   peer=!!data.remote;
   lookup=new Map();
   for(const row of data.items) {
@@ -486,7 +487,7 @@ function render(data,initial=false,saved=null,reveal=null) {
   if(data.warning)toast(data.warning);
 }
 function remember() {
-  if(!library)return;
+  if(!library?.tab)return;
   locations.set(library.tab,{category,activeId,query:search.value,expanded:[...expandedCategories],
     scroll:$('#results').scrollTop,nav:$('.folders').scrollTop});
 }
@@ -497,17 +498,17 @@ async function openTab(tab,ready=false,reveal=null) {
   $('.bar').classList.add('loading');
   $('main').inert=true;
   try {
-    if(tab!=='local'&&!ready)await post('open',{},JSON.stringify({tab}));
+    if(tab&&!ready)await post('select',{},JSON.stringify({tab}));
     const data=await getLibrary(tab,true);
     if(current!==sequence)return;
-    const saved=locations.get(tab);
+    const saved=locations.get(data.tab);
     render(data,true,saved,reveal);draw(true);
     $('.folders').scrollTop=saved?.nav||0;
     $('#results').scrollTop=reveal?0:saved?.scroll||0;
     if(reveal)$('#gallery .tile[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
     else if(!saved)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
   } catch(err) {
-    if(tab==='local')toast(err.message);
+    if(!tab)toast(err.message);
     else shares.unavailable(tab,err.message);
   } finally {
     loading=false;$('main').inert=false;$('.bar').classList.remove('loading');
@@ -607,17 +608,22 @@ $('#importForm').onsubmit=async e=>{
 };
 window.ondragover=e=>{
   e.preventDefault();
+  if (e.dataTransfer.types.includes('application/x-library-tab'))return;
   if (library && !library.empty && !peer && !document.querySelector('dialog[open]')) $('.library').classList.add('drag');
 };
 window.ondragleave=e=>{if (!e.relatedTarget) $('.library').classList.remove('drag')};
 window.ondrop=async e=>{
   e.preventDefault();
   $('.library').classList.remove('drag');
-  if (document.querySelector('dialog[open]')) return;
+  if (e.dataTransfer.types.includes('application/x-library-tab') || document.querySelector('dialog[open]')) return;
   if (peer) return toast('Switch to a local library to import.');
   if(!library||library.empty||loading)return toast('Open a folder before importing.');
   const drop=e.target.closest('nav button[data-category]');
-  try { openImport(await dropItems(e.dataTransfer),drop?.dataset) }
+  const scope=library.scope;
+  try {
+    const items=await dropItems(e.dataTransfer);
+    if(scope===library.scope)openImport(items,drop?.dataset);
+  }
   catch(err) {toast(err.message)}
 };
 $('#drawer').onclick=()=>$('.folders').classList.toggle('open');
@@ -625,7 +631,7 @@ document.addEventListener('pointerdown',e=>{
   if (!e.target.closest('.folders,#drawer')) $('.folders').classList.remove('open');
 });
 search.oninput=()=>draw(true);
-$('#refresh').onclick=()=>library?.tab!=='local'?openTab(library.tab):refresh(true);
+$('#refresh').onclick=()=>openTab(library.tab);
 for (const b of document.querySelectorAll('[data-layout]')) b.onclick=()=>{layout=b.dataset.layout;draw(true)};
 document.onkeydown=e=>{
   if (e.key==='Escape') $('.folders').classList.remove('open');
@@ -638,7 +644,7 @@ document.onkeydown=e=>{
     expand(selected);
   }
 };
-const shares=sharing({$,tag,button,post,toast,get:()=>library,open:openTab,settingsChanged:tab=>{
+const shares=sharing({$,tag,button,post,toast,get:()=>library,open:openTab,updateTabs:tabs=>{library.tabs=tabs;shares.tabs(library)},settingsChanged:tab=>{
   previews.clear();locations.delete(tab);
 }});
 const actions=fileActions({$,tag,button,post,toast,snapshot:()=>library,redraw:()=>draw(),changed:result=>{
@@ -652,10 +658,9 @@ const actions=fileActions({$,tag,button,post,toast,snapshot:()=>library,redraw:(
 window.addEventListener('resize',()=>{if(library)shares.tabs(library)});
 async function start() {
   try {
-    const data=await getLibrary('local');
+    const data=await getLibrary('');
     render(data,true);draw();
-    if(data.empty)shares.local(true);
-    else $('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
+    if(!data.empty)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
   } catch(err) {
     placeholder.textContent=err.message;
     $('#refresh').onclick=()=>location.reload();
@@ -663,5 +668,10 @@ async function start() {
 }
 start();
 setInterval(()=>{
-  if(!document.hidden&&!peer&&!document.querySelector('dialog[open]'))refresh();
+  if(!document.hidden&&!peer&&!library?.empty&&!document.querySelector('dialog[open]'))refresh();
 },3000);
+// GitHub previews and open dialogs don't use the local folder refresh loop.
+setInterval(()=>{
+  if(!document.hidden&&(peer||library?.empty||document.querySelector('dialog[open]')))
+    fetch('/api/identity',{cache:'no-store'}).catch(()=>{});
+},60000);

@@ -43,8 +43,9 @@ def exercise(page,server,api,temp):
     button=lambda name:page.get_by_role("button",name=name,exact=True)
     modal=page.locator("#actionDialog")
     def add(n):
-        button("Add repository").click()
-        page.get_by_label("GitHub repository").fill(URLS[n])
+        button("Add library").click()
+        button("Add GitHub repository").click()
+        page.get_by_label("GitHub repository",exact=True).fill(URLS[n])
         button("Continue").click()
         if n in (0,1):
             expect(page.get_by_label("Folder in this repository")).to_have_value("assets" if n==0 else "Assets")
@@ -55,11 +56,11 @@ def exercise(page,server,api,temp):
         page.set_viewport_size({"width":w,"height":h})
         page.wait_for_timeout(300)
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),w
-        for name in ("My Library","Add repository","More repositories"):
+        for name in ("Add library","All libraries"):
             box=button(name).bounding_box()
             assert 0<=box["x"] and box["x"]+box["width"]<=w,(name,w,box)
         page.screenshot(path=OUT/f"tabs-{w}.png")
-    expect(button("My Library")).to_be_visible()
+    expect(button("local · Local")).to_be_visible()
     assert not api.calls
     add(0)
     expect(page.locator("#details")).to_be_empty()
@@ -96,7 +97,7 @@ def exercise(page,server,api,temp):
     page.screenshot(path=OUT/"repo-copy.png")
     button("Copy").click()
     expect(modal).to_be_hidden()
-    expect(button("My Library")).to_have_attribute("aria-pressed","true")
+    expect(button("local · Local")).to_have_attribute("aria-pressed","true")
     expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("socket")
     expect(page.locator("#modelTools select")).to_be_visible()
     dest=server.root/"assets/Pets/Study"
@@ -121,8 +122,8 @@ def exercise(page,server,api,temp):
         add(i)
     for w,h in ((1280,720),(900,720),(390,844)):
         layout(w,h)
-    button("More repositories").click()
-    expect(modal.locator(".repoMenu button")).to_have_count(8)
+    button("All libraries").click()
+    expect(modal.locator(".repoMenu button")).to_have_count(9)
     modal.locator("button",has_text="Bego/Game").click()
     expect(page.locator("#activeRepo")).to_contain_text("Bego/Game")
     expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("socket")
@@ -130,20 +131,128 @@ def exercise(page,server,api,temp):
     page.screenshot(path=OUT/"repo-narrow.png")
     page.set_viewport_size({"width":1280,"height":720})
     page.locator("#connections").click()
-    button("Remove tab").click()
-    expect(button("My Library")).to_have_attribute("aria-pressed","true")
+    button("Close tab").click()
+    expect(button("local · Local")).to_have_attribute("aria-pressed","true")
     api.offline=True
-    page.locator(".repoTab").first.click()
+    page.locator(".libraryTab.github").first.click()
     expect(modal).to_contain_text("Access lost")
     button("Cancel").click()
     expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("socket")
     assert (dest/"socket/socket.glb").is_file()
     api.calls.clear()
     page.reload()
-    expect(button("My Library")).to_have_attribute("aria-pressed","true")
+    expect(button("local · Local")).to_have_attribute("aria-pressed","true")
     assert not api.calls,api.calls
     assert not errors,errors
     print("Passed offline startup, 8 repositories, on-demand model, parts, animation, audio, copy, linked checkout, overflow and loss of access.")
+
+
+def local_tabs(browser, temp):
+    api=Fixture()
+    api.files[URLS[0]]["assets/Pets/Pony.glb"]=animated()
+    root=temp/"blank"
+    root.mkdir()
+    one=temp/"MyARPG"
+    two=temp/"Art"
+    (one/"Assets/Pets").mkdir(parents=True)
+    (two/"Weapons").mkdir(parents=True)
+    (one/"Assets/Pets/Fox.glb").write_bytes(animated())
+    (one/"Assets/Pets/paint.png").write_bytes(image())
+    (one/"Assets/Pets/Fox.glb.studio.json").write_text(json.dumps({
+        "textures":[{"file":"paint.png","role":"Base color"}]}))
+    page=browser.new_page(viewport=dict(width=1280,height=720))
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.set_default_timeout(9000)
+    button=lambda name:page.get_by_role("button",name=name,exact=True)
+    modal=page.locator("#actionDialog")
+    with LocalServer(root,0,profile=temp/"mixed",api=api) as server:
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            page.goto(server.url)
+            expect(page.locator("#welcome")).to_be_visible()
+            page.screenshot(path=OUT/"welcome.png")
+            button("Add GitHub repository").click()
+            page.get_by_label("GitHub repository",exact=True).fill(URLS[0])
+            button("Continue").click()
+            button("Open repository").click()
+            expect(page.locator(".tile")).to_have_count(1)
+            assert not api.reads
+            page.reload()
+            expect(button("Game · Read only")).to_be_visible()
+            button("Game · Read only").click()
+            expect(page.locator(".tile")).to_have_count(1)
+            for path in (one,two,one):
+                button("Add library").click()
+                if path==one:page.screenshot(path=OUT/"add-library.png")
+                button("Open local folder").click()
+                page.get_by_label("Local folder",exact=True).fill(str(path))
+                button("Open folder").click()
+                expect(button(path.name+" · Local")).to_have_attribute("aria-pressed","true")
+            expect(page.locator(".libraryTab")).to_have_count(3)
+            expect(page.locator(".tile")).to_have_count(1)
+            page.locator("#search").fill("fox")
+            button("Library settings").click()
+            page.get_by_label("Tab name").fill("Heroes")
+            button("Move tab left").click()
+            button("Save").click()
+            expect(page.locator(".libraryTab").first).to_have_text("Heroes")
+            expect(page.locator("#search")).to_have_value("fox")
+            button("Copy to library").click()
+            modal.get_by_label("Folder",exact=True).select_option("Weapons")
+            expect(modal).to_contain_text(str(two/"Weapons"))
+            page.screenshot(path=OUT/"local-copy.png")
+            button("Copy").click()
+            expect(button("Art · Local")).to_have_attribute("aria-pressed","true")
+            expect(page.locator(".tile[aria-pressed=true]")).to_contain_text("Fox")
+            assert (two/"Weapons/paint.png").read_bytes()==image()
+            assert (one/"Assets/Pets/Fox.glb").is_file()
+            expect(page.locator("#search")).to_have_value("")
+            page.screenshot(path=OUT/"mixed-tabs.png")
+            button("Manage file").click()
+            button("Move to Trash").click()
+            expect(button("Undo")).to_be_visible()
+            button("Heroes · Local").click()
+            expect(page.locator("#search")).to_have_value("fox")
+            expect(button("Undo")).to_have_count(0)
+            button("Art · Local").click()
+            button("Undo").click()
+            expect(page.locator(".tile")).to_have_count(1)
+            button("Heroes · Local").click()
+            expect(page.locator("#search")).to_have_value("fox")
+            button("Art · Local").drag_to(button("Game · Read only"))
+            expect(page.locator(".libraryTab").nth(1)).to_have_text("Art")
+            assert not page.locator("#importDialog").is_visible()
+            api.calls.clear()
+            page.reload()
+            expect(button("Heroes · Local")).to_have_attribute("aria-pressed","true")
+            expect(page.locator(".libraryTab").nth(1)).to_have_text("Art")
+            assert not api.calls
+            for label in ("Heroes · Local","Art · Local"):
+                expect(button(label)).to_have_attribute("aria-pressed","true")
+                button("Library settings").click()
+                button("Close tab").click()
+                expect(button(label)).to_have_count(0)
+            assert (two/"Weapons/Fox.glb").is_file() and (one/"Assets/Pets/Fox.glb").is_file()
+            expect(page.locator("#welcome")).to_be_visible()
+            button("Game · Read only").click()
+            page.locator(".tile").click()
+            button("Copy to library").click()
+            button("Add local folder").click()
+            page.get_by_label("Local folder",exact=True).fill(str(two))
+            button("Open folder").click()
+            modal.get_by_label("Folder",exact=True).select_option("Weapons")
+            button("Copy").click()
+            expect(button("Art · Local")).to_have_attribute("aria-pressed","true")
+            assert (two/"Weapons/Pony.glb").is_file()
+            assert not errors,errors
+            print("Passed GitHub-first setup, two local folders, duplicate detection, copy with texture, rename, drag, reorder, reload and safe close.")
+        except Exception:
+            page.screenshot(path=OUT/"mixed-failure.png")
+            raise
+        finally:
+            page.close()
+            server.shutdown()
 
 
 def load_socket(files,base):
@@ -189,6 +298,7 @@ def main():
             browser=runner.chromium.launch(executable_path=str(EDGE),headless=True,args=["--enable-unsafe-swiftshader"])
             page=browser.new_page(viewport=dict(width=1280,height=720))
             try:
+                local_tabs(browser,temp)
                 exercise(page,server,api,temp)
             except Exception:
                 page.screenshot(path=OUT/"repo-failure.png")
