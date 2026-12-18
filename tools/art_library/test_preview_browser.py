@@ -95,7 +95,7 @@ def check(temp, runner, api):
             button('Retry').wait_for()
             api.delay=False
             button('Retry').click()
-            expect(page.locator("#modelTools select")).to_be_visible(timeout=13000)
+            expect(page.locator("#toggleParts")).to_be_visible(timeout=13000)
             page.wait_for_timeout(280)
             page.screenshot(path=OUT/'shared-socket.png')
             assert sum(n.endswith(".webp") for n in api.reads)==3,api.reads

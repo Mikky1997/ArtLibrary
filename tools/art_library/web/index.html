@@ -71,6 +71,25 @@
             <button class="icon" id="more" aria-label="Zoom in"><i data-icon="Plus"></i></button>
           </div>
         </div>
+        <section id="modelTools" aria-label="Model parts" hidden>
+          <div class="partsBar">
+            <button id="wholeModel">Full model</button>
+            <button id="baseModel" hidden>Base model</button>
+            <button id="toggleParts" aria-expanded="false" aria-controls="partPanel"><i data-icon="LayoutGrid"></i><span></span><i data-icon="ChevronRight"></i></button>
+          </div>
+          <div id="partPanel" hidden>
+            <div class="partFilters">
+              <button id="allParts">All parts</button><button id="partGroups">Groups</button>
+              <label><i data-icon="Search"></i><input id="partSearch" type="search" placeholder="Search parts" aria-label="Search parts"></label>
+            </div>
+            <div class="partNav">
+              <strong id="currentPart" aria-live="polite"></strong><span id="partPosition"></span>
+              <button class="icon" id="prevPart" aria-label="Previous part" title="Previous part (left arrow)"><i data-icon="ChevronRight"></i></button>
+              <button class="icon" id="nextPart" aria-label="Next part" title="Next part (right arrow)"><i data-icon="ChevronRight"></i></button>
+            </div>
+            <div id="partGrid" role="group" aria-label="Part thumbnails"></div>
+          </div>
+        </section>
         <div class="heading" id="expandedHeading">
           <button id="back" aria-label="Back to folder"><i data-icon="ArrowLeft"></i>Back</button>
           <strong></strong>

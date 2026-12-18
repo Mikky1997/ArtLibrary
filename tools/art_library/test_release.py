@@ -57,8 +57,15 @@ def run(temp,game,browser):
         folder.mkdir()
         button("Pets").click()
         path=folder/"Scout.glb"
-        path.write_bytes(animated())
+        path.write_bytes(animated(parts=True))
         expect(page.locator(".tile")).to_have_count(1,timeout=12000)
+        page.click("#toggleParts")
+        expect(page.locator(".partTile")).to_have_count(37)
+        page.fill("#partSearch","Hair 6")
+        page.get_by_role("button",name="Hair 6",exact=True).click()
+        expect(page.locator("#currentPart")).to_have_text("Hair 6")
+        page.click("#wholeModel")
+        page.click("#toggleParts")
         if game:
             expect(page.locator("#details")).to_contain_text("No references",timeout=12000)
             scene=temp/"room.tscn"

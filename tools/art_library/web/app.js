@@ -3,6 +3,7 @@ import {createElement, ArrowLeft, Box, Music, Film, ChevronRight, Copy, FileSear
         RotateCcw, Search, Upload} from 'lucide';
 import {createViewer, clearTiles, modelTile} from './models.js';
 import {directoryItems,dropItems} from './drop.js';
+import {partBrowser} from './parts.js';
 import {publisher} from './publish.js';
 import {previews,transfer,mediaPath as url} from './downloads.js';
 import {sharing,fillFolders,getLibrary} from './share.js';
@@ -99,6 +100,7 @@ async function present(row) {
   download?.cancel();download?.finish();download=null;
   let inflight;
   const model = ['GLB','FBX'].includes(row?.format);
+  parts.clear();
   viewer?.clear();
   if(mediaURL) {URL.revokeObjectURL(mediaURL);mediaURL=null}
   img.onload=img.onerror=null;img.removeAttribute('src');
@@ -186,7 +188,7 @@ async function present(row) {
 function expand(row) {
   if (!row || row.error || full.open) return;
   if (row.id !== selected?.id) temporary = row;
-  full.append(stage);
+  parts.move(full);
   full.showModal();
   present(row);
   $('#back').focus();
@@ -194,7 +196,7 @@ function expand(row) {
 $('#expand').onclick = ()=>expand(selected);
 $('#back').onclick = ()=>full.close();
 full.onclose = ()=>{
-  $('#inspector').prepend(stage);
+  parts.move($('#inspector'));
   if (temporary) {
     temporary = null;
     present(selected);
@@ -202,43 +204,26 @@ full.onclose = ()=>{
   viewer?.draw();
 };
 
-function modelTools() {
-  const container=$('#modelTools'),info=viewer?.info();
-  if(!container || !info || temporary) return;
-  container.replaceChildren();
-  if(info.names.length>1) {
-    const picker=tag('select');
-    picker.setAttribute('aria-label','Inspect model or part');
-    picker.add(new Option('Full model','whole'));
-    if(info.base)picker.add(new Option('Base model','base'));
-    const group=tag('optgroup');
-    group.label='Individual parts';
-    info.names.forEach((name,i)=>{
-      const plain=name.replace(/^Style_/i,'').replace(/_/g,' ').replace(/(\D)(\d+)$/,'$1 $2');
-      const option=new Option(plain[0].toUpperCase()+plain.slice(1),String(i));
-      option.title=name;
-      group.append(option);
-    });
-    picker.append(group);picker.value=info.choice;
-    const update=()=>{
-      const label=picker.selectedOptions[0].text;
-      const isolated=!['whole','base'].includes(picker.value);
-      const note=$('#partNote');
-      note.hidden=!isolated;
-      note.textContent=isolated?label+' · Geometry only'+(rowEye(label)?' · Godot draws the irises and pupils.':''):'';
-      const copy=$('#copyModel');
-      if(copy) {
-        copy.textContent=isolated?'Copy whole model':'Copy to library';
-        copy.title=copy.textContent;
-        copy.setAttribute('aria-label',copy.textContent);
-      }
-    };
-    const rowEye=label=>label.toLowerCase().includes('eyes') && selected?.finish?.includes('Godot');
-    picker.onchange=()=>{picker.value=viewer.focus(picker.value);update()};
-    update();
-    container.append(tag('strong','','Parts · '+info.names.length),picker);
+const parts=partBrowser({$,stage,tag,press,toast,update(label){
+  const note=$('#partNote');
+  if(note){
+    note.hidden=!label;
+    const eyes=label?.toLowerCase().includes('eyes') && selected?.finish?.includes('Godot');
+    note.textContent=label?label+' · Geometry only'+(eyes?' · Godot draws the irises and pupils.':''):'';
   }
-  if(!info.clips)container.append(tag('span','muted','No embedded animations'));
+  const copy=$('#copyModel');
+  if(copy){
+    copy.textContent=label?'Copy whole model':'Copy to library';
+    copy.title=copy.textContent;
+    copy.setAttribute('aria-label',copy.textContent);
+  }
+}});
+function modelTools() {
+  const info=viewer?.info();
+  if (!info || temporary) return;
+  parts.bind(viewer,info);
+  const note=$('#clipNote');
+  if(note)note.hidden=!!info.clips;
 }
 
 function details(row) {
@@ -277,8 +262,9 @@ function details(row) {
     detail.append(src);
   }
   if(['GLB','FBX'].includes(row.format)){
-    const parts=tag('div','modelTools');parts.id='modelTools';
-    detail.append(parts);
+    const clips=tag('p','muted','No embedded animations');
+    clips.id='clipNote';clips.hidden=true;
+    detail.append(clips);
     modelTools();
   }
   if (row.finish) detail.append(tag('p','explain',row.finish));
@@ -684,6 +670,7 @@ search.oninput=()=>draw(true);
 $('#refresh').onclick=()=>openTab(library.tab);
 for (const b of document.querySelectorAll('[data-layout]')) b.onclick=()=>{layout=b.dataset.layout;draw(true)};
 document.onkeydown=e=>{
+  if(e.target===$('#partSearch') || parts.key(e))return;
   if (e.key==='Escape') $('.folders').classList.remove('open');
   if (document.querySelector('dialog[open]') || e.target===search) return;
   if (e.key==='/' && !e.ctrlKey && !e.altKey) {e.preventDefault();search.focus()}

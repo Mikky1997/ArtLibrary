@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             filename, kind = STATIC[url.path]
             return self.file(HERE / filename, kind)
         elif url.path == "/api/identity":
-            return self.json(dict(root=srv.identity,version=4))
+            return self.json(dict(root=srv.identity,version=5))
         elif url.path=="/api/usage":
             view = hub.view(key,scope)
             if not view.catalog:
@@ -308,7 +308,7 @@ def existing_browser_server(root, port):
     try:
         conn.request("GET", "/api/identity")
         response = conn.getresponse()
-        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=4):
+        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=5):
             return f"http://127.0.0.1:{port}/"
     except (OSError, ValueError, http.client.HTTPException):
         pass

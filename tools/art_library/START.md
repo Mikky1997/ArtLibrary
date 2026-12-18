@@ -14,8 +14,14 @@ Extract the ZIP to a folder outside your game, such as `C:\Tools\Art Library`. D
 
 - Each local tab follows the actual folders. Create a folder in Explorer, or use the folder button in the app. Use **Import** or drop files and folders into the window. Imported files are copied. Editing a model during import saves only the edited GLB and leaves the original download alone.
 - The gallery recognizes `Approved` and `Not Approved` wherever you already use them. Other folders work too. Changes from Manage file affect the files on disk. Trash has Undo. Explorer edits bypass the app's checks.
-- Drag to rotate a model and scroll to zoom. Double-click or press Space to expand. Escape returns to the gallery. The parts selector isolates meshes. Animation controls appear for embedded clips. A reusable visual effect can have its own folder under `Visual Effects` with `Preview.webm` or `Preview.mp4` and its supporting files.
+- Drag to rotate a model and scroll to zoom. Double-click or press Space to expand. Escape returns to the gallery. Animation controls appear for embedded clips. A reusable visual effect can have its own folder under `Visual Effects` with `Preview.webm` or `Preview.mp4` and its supporting files.
 - **Where Used** appears in a Godot project. It checks saved references in the background. Save your scenes and resolve references before removing an asset. The index cannot see unsaved work or every runtime lookup.
+
+## Inspect model parts
+
+For a GLB or FBX with separate objects, click **Parts** below the preview. Scroll through thumbnails or search for a part or group. Choose **Groups** when available to see assemblies and open one to browse its pieces. Click a thumbnail to inspect it. Use the arrow buttons or the left and right keys to step through the results. Scroll over the 3D view to zoom.
+
+Expand the preview for a larger view with the same controls. Choose **Full model** to restore the original. **Base model** appears for supported variants. A merged mesh stays together. Browsing uses the loaded model and leaves the file unchanged.
 
 ## Add GitHub only if you want it
 

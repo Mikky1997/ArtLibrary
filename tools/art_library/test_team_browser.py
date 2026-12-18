@@ -71,11 +71,13 @@ def exercise(page,server,api,temp):
     assert api.reads==["assets/Moving.thumb.png"],api.reads
     page.screenshot(path=OUT/"repo-gallery.png")
     page.locator(".tile",has_text="socket").first.click()
-    picker=page.locator("#modelTools select")
+    picker=page.locator("#toggleParts")
     expect(picker).to_be_visible()
-    assert picker.locator("optgroup option").count()==37
+    picker.click()
+    expect(page.locator(".partTile")).to_have_count(37)
     for i in range(1,8):
-        picker.select_option(label=f"Hair {i}")
+        button(f"Hair {i}").click()
+        expect(page.locator("#currentPart")).to_have_text(f"Hair {i}")
     page.screenshot(path=OUT/"repo-part.png")
     assert not list(server.root.rglob("*.glb"))
     assert not list(server.root.rglob("*.jpg"))
@@ -90,7 +92,9 @@ def exercise(page,server,api,temp):
     expect(picker).to_be_visible()
     assert len(api.reads)==6,api.reads
     expect(button("Manage file")).to_have_count(0)
-    picker.select_option(label="Hair 4")
+    picker.click()
+    button("Hair 4").click()
+    expect(page.locator("#copyModel")).to_have_text("Copy whole model")
     page.locator("#copyModel").click()
     modal.get_by_label("Folder",exact=True).select_option("Pets")
     page.get_by_label("New subfolder").fill("Study")
@@ -99,7 +103,7 @@ def exercise(page,server,api,temp):
     expect(modal).to_be_hidden()
     expect(button("local · Local")).to_have_attribute("aria-pressed","true")
     expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("socket")
-    expect(page.locator("#modelTools select")).to_be_visible()
+    expect(page.locator("#toggleParts")).to_be_visible()
     dest=server.root/"assets/Pets/Study"
     assert len(list(dest.rglob("*.jpg")))==5
     assert (dest/"socket/socket.glb").is_file()
@@ -127,7 +131,7 @@ def exercise(page,server,api,temp):
     modal.locator("button",has_text="Bego/Game").click()
     expect(page.locator("#activeRepo")).to_contain_text("Bego/Game")
     expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("socket")
-    expect(page.locator("#modelTools select")).to_be_visible()
+    expect(page.locator("#toggleParts")).to_be_visible()
     page.screenshot(path=OUT/"repo-narrow.png")
     page.set_viewport_size({"width":1280,"height":720})
     page.locator("#connections").click()

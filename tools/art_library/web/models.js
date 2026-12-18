@@ -49,6 +49,55 @@ export async function parse(row) {
   return row.format==='FBX' ? parseFBX(data,row) : loader.parseAsync(data, '');
 }
 
+// A GLB node may produce one mesh per material. Only combine primitives
+// when the loader identifies their common source object, never by name.
+function indexParts(model,associations) {
+  const objects=new Map(),parents=new Map(),meshes=[];
+  const label=node=>String(node.userData.name||node.name||'').trim();
+  const plain=name=>name.replace(/^Style_/i,'').replace(/_/g,' ').replace(/(\D)(\d+)$/,'$1 $2').trim();
+  model.traverse(node=>{
+    if(!node.isMesh)return;
+    let root=node;
+    if(associations?.get(node)?.primitives!=null && associations.get(node).nodes==null &&
+       associations.get(node.parent)?.meshes!=null)root=node.parent;
+    if(!objects.has(root)){
+      const raw=label(root),name=plain(raw)||'Part '+(objects.size+1);
+      const part={id:'p'+objects.size,raw,name:name[0].toUpperCase()+name.slice(1),groups:new Set()};
+      const path=[];
+      for(let n=root.parent;n && n!==model;n=n.parent){
+        if(n.isBone || !label(n))continue;
+        if(!parents.has(n))parents.set(n,{id:'g'+parents.size,name:plain(label(n)),count:0});
+        const group=parents.get(n);
+        group.count++;part.groups.add(group.id);
+        path.unshift(group.name);
+      }
+      part.path=path.join(' / ');
+      objects.set(root,part);
+    }
+    const owner=objects.get(root);
+    const style=/^Style_([a-z]+)(\d+)$/i.exec(owner.raw);
+    const normal=node.visible && root.visible;
+    const base=style ? !['beard','hair'].includes(style[1].toLowerCase())&&style[2]==='1' : normal;
+    meshes.push({node,owner,normal,base});
+    // Use layers for isolation so hidden variants can be inspected too.
+    node.visible=true;
+  });
+  for(const root of objects.keys())root.visible=true;
+  const parts=[...objects.values()];
+  const groups=[...parents.values()].filter(g=>g.count>1 && g.count<parts.length);
+  for(const entries of [parts,groups]){
+    const used=new Map();
+    for(const entry of entries){
+      const key=entry.name.toLowerCase();
+      if(!used.has(key))used.set(key,[]);
+      used.get(key).push(entry);
+    }
+    for(const same of used.values())if(same.length>1)
+      same.forEach((entry,i)=>entry.name+=' · '+(i+1));
+  }
+  return {parts,groups,meshes};
+}
+
 async function load(row) {
   const glb = await parse(row);
   const model = glb.scene;
@@ -75,32 +124,26 @@ async function load(row) {
       node.material=Array.isArray(node.material)?node.material.map(()=>mat):mat;
     }
   });
-  const meshes=[];
-  model.traverse(node=>{
-    if(!node.isMesh)return;
-    const name=node.userData.name||node.name;
-    const style=/^Style_([a-z]+)(\d+)$/i.exec(name);
-    const base=style ? !['beard','hair'].includes(style[1].toLowerCase())&&style[2]==='1' : node.visible;
-    meshes.push({node,name:name||'Mesh '+(meshes.length+1),normal:node.visible,base});
-  });
+  const {parts,groups,meshes}=indexParts(model,glb.parser?.associations);
   const hasBase=meshes.some(part=>part.base!==part.normal);
   function focus(choice='whole') {
     frame.scale.setScalar(1);frame.position.setScalar(0);
     frame.updateMatrixWorld(true);
     const box=new THREE.Box3();
-    meshes.forEach(({node:part,base,normal},i)=>{
-      // Hidden mesh parents must keep their children and skeletons alive.
-      part.visible=true;
-      const show=choice==='whole'?normal:choice==='base'?base:choice===String(i);
+    for(const {node:part,base,normal,owner} of meshes) {
+      // A mesh may itself parent a visible part or its skeleton.
+      const show=choice==='whole'?normal:choice==='base'?base:
+        choice===owner.id || owner.groups.has(choice);
       part.layers.set(show?0:1);
-      if(!show)return;
-      if(part.isSkinnedMesh) {
-        part.skeleton.update();
-        part.computeBoundingBox();
-      } else if(!part.geometry.boundingBox)part.geometry.computeBoundingBox();
-      const bounds=part.isSkinnedMesh?part.boundingBox:part.geometry.boundingBox;
-      box.union(bounds.clone().applyMatrix4(part.matrixWorld));
-    });
+      if(!show)continue;
+      let bounds=part.geometry;
+      if(part.isSkinnedMesh || part.isInstancedMesh) {
+        part.skeleton?.update();
+        bounds=part;
+        bounds.computeBoundingBox();
+      } else if(!bounds.boundingBox) bounds.computeBoundingBox();
+      box.union(bounds.boundingBox.clone().applyMatrix4(part.matrixWorld));
+    }
     const center=box.getCenter(new THREE.Vector3());
     const size=box.getSize(new THREE.Vector3());
     const span=Math.max(size.x,size.y,size.z);
@@ -123,7 +166,7 @@ async function load(row) {
     for(const m of materials(node)) if(m) for (const v of Object.values(m)) if(v?.isTexture && v.image) textures.add(v.image);
   });
   return {scene,model,animations:glb.animations||[],textures:textures.size,aspect,focus,hasBase,
-          names:meshes.map(p=>p.name),choice:'whole'};
+          parts,groups,meshes,frame,choice:'whole'};
 }
 
 function camera() {
@@ -178,8 +221,43 @@ export function createViewer(canvas) {
     current = null;
     view.clear();
   }
-  return {clear, reset, draw,
-    info(){return current && {names:current.names,base:current.hasBase,choice:current.choice,clips:current.animations.length}},
+  // Render to a small target in the viewer's own GL context. No second parse,
+  // texture upload or visible camera change while a tile is being generated.
+  let target;
+  function thumbnail(choice) {
+    const side=144;
+    target ||= new THREE.WebGLRenderTarget(side,side,{colorSpace:THREE.SRGBColorSpace,samples:2});
+    const {frame,meshes}=current;
+    const scale=frame.scale.clone(),position=frame.position.clone();
+    const masks=meshes.map(m=>m.node.layers.mask);
+    const pixels=new Uint8Array(side*side*4);
+    try {
+      const lens=camera();
+      fit(lens,1,current.focus(choice),1.22);
+      view.setRenderTarget(target);
+      view.render(current.scene,lens);
+      view.readRenderTargetPixels(target,0,0,side,side,pixels);
+    } finally {
+      view.setRenderTarget(null);
+      frame.scale.copy(scale);frame.position.copy(position);
+      frame.updateMatrixWorld(true);
+      meshes.forEach((m,i)=>m.node.layers.mask=masks[i]);
+    }
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=side;
+    const ctx=tile.getContext('2d'),data=ctx.createImageData(side,side);
+    for(let y=0;y<side;y++)data.data.set(pixels.subarray(y*side*4,(y+1)*side*4),(side-1-y)*side*4);
+    ctx.putImageData(data,0,0);
+    // Contrast for dark materials without changing the part's color.
+    let brightness=0,count=0;
+    for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]>100){
+      brightness+=Math.max(pixels[i],pixels[i+1],pixels[i+2]);
+      count++;
+    }
+    return {url:tile.toDataURL('image/webp',.9),dark:count>0 && brightness/count<86};
+  }
+  return {clear, reset, draw, thumbnail,
+    info(){return current && {parts:current.parts,groups:current.groups,base:current.hasBase,choice:current.choice,clips:current.animations.length}},
     focus(choice){
       try {current.aspect=current.focus(choice);current.choice=choice}
       catch {current.aspect=current.focus();current.choice='whole'}
