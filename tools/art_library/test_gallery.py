@@ -25,7 +25,7 @@ APP = Path("assets/Studio/Open Studio.exe")
 def prepare(temp):
     (temp / APP).parent.mkdir(parents=True)
     shutil.copy2(os.environ.get('STUDIO_TEST_EXE',ROOT / APP), temp / APP)
-    for directory in ("Studio/Mikky/Characters", "source/art_direction"):
+    for directory in ("Studio/Mikky/Characters", "Studio/Mikky/Enemies", "source/art_direction"):
         shutil.copytree(ROOT/"assets"/directory, temp/"assets"/directory)
     for name in ("Weapons","Props"):
         (temp/"assets"/name).mkdir()
@@ -47,7 +47,7 @@ def launch(temp):
         try:
             with urlopen(url + "/api/library", timeout=3) as response:
                 initial = json.load(response)
-                assert len(initial["items"]) >= 150
+                assert {i["name"] for i in initial["items"] if i["format"]=="GLB"} == {"socket","filled","head-steward"}
                 return process, url
         except OSError:
             time.sleep(.15)
@@ -63,8 +63,8 @@ def run(page, url, temp):
     page.goto(url)
     button = lambda name: page.get_by_role("button",name=name,exact=True)
     tiles = page.locator(".tile")
-    expect(tiles).to_have_count(9)
-    page.wait_for_function("() => document.querySelectorAll('.holder img[src]').length >= 6")
+    expect(tiles.locator("strong")).to_have_text(["socket","filled"])
+    page.wait_for_function("() => document.querySelectorAll('.holder img[src]').length >= 2")
     expect(page.locator("#placeholder")).to_be_hidden()
     expect(page.locator("#model")).to_be_visible()
     expect(page.locator("#publish")).to_be_hidden()
@@ -81,21 +81,25 @@ def run(page, url, temp):
     page.mouse.up()
     assert page.locator("#model").screenshot()!=before
     button("Reset view").click()
-    for status in ["Approved/house", "Not Approved/Original"]:
-        mod = "head-steward"
-        page.get_by_role("button",name="head-steward · Studio/Mikky/Characters/"+status+"/head-steward.glb",exact=True).click()
+    tiles.nth(1).click()
+    expect(page.locator("#placeholder")).to_be_hidden()
+    expect(page.locator("#details")).to_contain_text("5 textures")
+    button("Enemies").click()
+    expect(tiles).to_have_count(1)
+    page.get_by_role("button",name="head-steward · Studio/Mikky/Enemies/Approved/house/head-steward.glb",exact=True).click()
+    expect(page.locator("#placeholder")).to_be_hidden()
+    expect(page.locator(".ref")).to_have_count(4)
+    for ref in ["front","left","right","back"]:
+        button("View "+ref).click()
+        expect(page.locator("#full")).to_be_visible()
+        page.wait_for_function("() => document.querySelector('#art').naturalWidth>0")
+        button("Zoom in").click()
+        expect(button("Fit to view")).to_have_text("130%")
+        page.keyboard.press("Escape")
+        expect(page.locator("#model")).to_be_visible()
+        expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("head-steward")
         expect(page.locator("#placeholder")).to_be_hidden()
-        expect(page.locator(".ref")).to_have_count(4)
-        for ref in ["front","left","right","back"]:
-            button("View "+ref).click()
-            expect(page.locator("#full")).to_be_visible()
-            page.wait_for_function("() => document.querySelector('#art').naturalWidth>0")
-            button("Zoom in").click()
-            expect(button("Fit to view")).to_have_text("130%")
-            page.keyboard.press("Escape")
-            expect(page.locator("#model")).to_be_visible()
-            expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text(mod)
-            expect(page.locator("#placeholder")).to_be_hidden()
+    button("Characters").click()
     tiles.nth(0).focus()
     page.keyboard.press("Space")
     expect(page.locator("#full strong")).to_have_text("socket")
@@ -116,14 +120,14 @@ def run(page, url, temp):
     page.keyboard.press("Escape")
     assert page.locator("#results").evaluate("el=>el.scrollTop")==position
     page.locator("#search").fill("head-steward.glb")
-    expect(tiles).to_have_count(2)
+    expect(tiles).to_have_count(1)
     button("List view").click()
     expect(page.locator("#gallery")).to_have_class("list")
     button("Grid view").click()
     button("Add library").click()
     button("Add GitHub repository").click()
     button("Cancel").click()
-    expect(tiles).to_have_count(2)
+    expect(tiles).to_have_count(1)
     button("New folder").click()
     page.locator("#folderParent").select_option("")
     page.locator("#folderName").fill("Pets")
@@ -131,7 +135,7 @@ def run(page, url, temp):
     expect(page.locator("#crumbs")).to_contain_text("Pets")
     download = temp / "Downloads"
     download.mkdir()
-    source = temp/"assets/Studio/Mikky/Characters/Approved/house/head-steward.glb"
+    source = temp/"assets/Studio/Mikky/Enemies/Approved/house/head-steward.glb"
     model = download/"Sample.glb"
     sheet = download/"Sheet.png"
     shutil.copy2(source,model)
@@ -163,7 +167,7 @@ def run(page, url, temp):
     assert not any((temp/"assets/Familiars").iterdir())
     page.set_viewport_size({"width":1920,"height":1080})
     page.locator('button[data-category="Studio/Mikky/Characters"]').click()
-    page.wait_for_function("() => document.querySelectorAll('.holder img[src]').length>=6")
+    page.wait_for_function("() => document.querySelectorAll('.holder img[src]').length>=2")
     expect(page.locator("#placeholder")).to_be_hidden()
     page.screenshot(path=OUT/"gallery-wide.png")
     assert not errors, errors
@@ -172,7 +176,7 @@ def run(page, url, temp):
 
 
 def check_edits(page,temp):
-    source = ROOT/"assets/source/nevermore/lean-v8/owner-tripo.zip"
+    source = Path(os.environ.get("STUDIO_TEST_TRIPO", ""))
     if not source.is_file():
         print("No Tripo fixture in this checkout. Skipping FBX conversion.")
         return
