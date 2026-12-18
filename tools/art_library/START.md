@@ -21,10 +21,22 @@ Extract the ZIP to a folder outside your game, such as `C:\Tools\Art Library`. D
 
 1. Choose **+ Add library → Add GitHub repository** and paste an HTTPS repository address. Git for Windows with Git Credential Manager handles sign-in. It may open a browser for authentication.
 2. Confirm the suggested folder, enter a path like `Game/Art`, or clear it to show the root. The selection filters your gallery. GitHub grants access to the repository as a whole. Anyone seeing private code needs your trust.
-3. Select a card to download its preview into memory. Use **Copy to library** to keep an independent copy.
+3. The gallery fetches the thumbnail index and visible thumbnail images when available. Click a card to download the interactive preview into memory. Use **Cancel download** or **Retry** if necessary. **Copy to library** downloads and checks the selected files again before saving a separate copy.
 4. With Write access, choose **Link checkout** and select the matching Git project's root to edit on disk. Use your regular Git workflow for pulls, commits and pushes. Refresh a tab to pick up updates. Close a tab through the sliders button.
 
-Remote previews support regular Git blobs up to 100 MiB each. For Git LFS, open a local checkout with the actual files downloaded. Recent preview downloads use up to 256 MiB of memory per window, plus memory for playback and rendering.
+Remote previews support regular Git files up to 100 MiB each. For Git LFS, download the files using Git LFS and open the local checkout. A copy with its dependencies must fit within 256 MiB.
+
+## Share thumbnails
+
+1. Open your local art folder. Select the sliders beside Refresh, enable **Share thumbnails** and save. Repeat on each creator’s PC for their own folder. This setting starts off.
+2. Keep the app open while it generates WebP thumbnails. Reopen Library settings to see progress. The app includes draft images and models and skips ignored sources and dependencies in Git projects.
+3. Review the generated files and include the **.artlibrary** folder in your normal commit and push. It belongs under the selected art folder. Other people should select that same folder on the default branch and refresh. A model without a thumbnail still opens on click.
+
+The app checks for changes in the background while open. Turning sharing off stops generation. Already shared previews remain in the repository. The app never commits or pushes for you.
+
+## Preview cache
+
+Library settings shows memory used for recent GitHub downloads in this window. Choose **256 MB** (default), **512 MB** or **1 GB**. The app evicts older downloads first. **Clear cache** releases cached downloads without removing copied files. Rendering and playback use additional memory. Closing the browser page clears its cache.
 
 ## Requirements
 

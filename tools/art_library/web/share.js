@@ -1,6 +1,9 @@
 import {createElement, FolderOpen, Github, LockKeyhole, Plus, ChevronDown, ChevronRight, ArrowLeft, ArrowRight, SlidersHorizontal, Check} from 'lucide';
 
-export function sharing({$,tag,button,post,get,open,toast,settingsChanged,updateTabs}) {
+import {previews,transfer} from './downloads.js';
+import {previewStatus} from './publish.js';
+
+export function sharing({refreshPreviews,$,tag,button,post,get,open,toast,settingsChanged,updateTabs}) {
   const dialog=$('#actionDialog');
   const close=()=>dialog.close();
   const action=(label,handler,cls='secondary')=>{
@@ -116,7 +119,7 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
     });
     path.onkeydown=e=>{if(e.key==='Enter')submit.click()};
     modal('Choose art folder',[
-      tag('p','repoName',info.url.replace('https://github.com/','')+' · '+(info.canWrite?'Write':'Read only')),
+      tag('p','repoName',info.url.replace('https://github.com/','')+' · '+(info.canWrite?'Preview only · Write available with a local checkout':'Read only')),
       field('Folder in this repository',path),suggestions,
       note('Enter a path such as Game/Art or leave it blank for the whole repository. This only changes what you see in the gallery.'),
       ...(info.existing?[note('Changing the folder opens the GitHub version. Link your checkout again to edit locally.')]:[])],
@@ -144,15 +147,44 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
     move(0);
     const sections=[field('Tab name',name)];
     if(order.length>1)sections.push(reorder);
+    const size=tag('select'), usage=tag('span','muted');
+    for(const [n,label] of [[256,'256 MB'],[512,'512 MB'],[1024,'1 GB']])size.add(new Option(label,n));
+    size.value=String(previews.limit/1048576);
+    const clear=action('Clear cache',()=>{previews.clear();tick()});
+    const budget=tag('div','cacheRow');
+    budget.append(usage,clear);
+    const shared=tag('input');
+    shared.type='checkbox';shared.checked=!!record.sharedPreviews;
+    const state=note('');
+    const tick=()=>{
+      usage.textContent=(previews.bytes/1048576).toFixed(1)+' MB cached';
+      clear.disabled=!previews.bytes;
+      state.textContent=record.sharedPreviews?previewStatus(tab):'';
+    };
+    const tickId=setInterval(()=>{if(!dialog.open||!usage.isConnected)clearInterval(tickId);else tick()},700);
+    tick();
     const save=run('Save',async current=>{
-      const result=await config('arrange',{tab,name:name.value,order});
-      if(current()){close();updateTabs(result.tabs)}
+      const cacheMB=Number(size.value);
+      const result=await config('arrange',{tab,name:name.value,order,cacheMB,
+        ...(record.kind==='local'?{sharedPreviews:shared.checked}:{})});
+      if(current()){
+        close();updateTabs(result.tabs);
+        previews.resize(cacheMB);
+        if(record.kind==='local'&&record.sharedPreviews!==shared.checked){
+          toast(shared.checked?'Preparing thumbnails. Include .artlibrary in your next commit.':'Sharing stopped. Existing previews stay in your folder.');
+          refreshPreviews();
+        }
+      }
     });
     name.onkeydown=e=>{if(e.key==='Enter')save.click()};
     const buttons=[run('Close tab',()=>remove(tab),'secondary danger'),cancel(),save];
-    const finish=()=>modal('Library settings',[...sections,note('Closing this tab keeps all files in place.')],buttons);
+    const finish=()=>modal('Library settings',[...sections,tag('hr'),
+      field('Preview cache',size),budget,note('Applies to all libraries in this window. Displayed models use additional memory.')],buttons);
     if(record.kind==='local') {
-      sections.push(tag('p','repoName',record.directory));
+      const toggle=tag('label','detect');
+      toggle.append(shared,'Share thumbnails');
+      sections.push(tag('p','repoName',record.directory),tag('hr'),toggle,
+        note('Generate previews in .artlibrary for models and images, including drafts. Git-ignored files are skipped. Commit and push this folder with your art.'),state);
       finish();return;
     }
     const path=tag('input');
@@ -193,7 +225,7 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
        action('Retry',()=>{close();open(tab)},'primary')]);
   }
   const description=r=>r.kind==='local'?r.directory:r.title+(r.folder?' / '+r.folder:'');
-  const role=r=>r.kind==='local'?'Local':r.access==='Write'?(r.linked?'Linked checkout':'Write'):r.access?'Read only':'GitHub';
+  const role=r=>r.kind==='local'?'Local':r.access==='Write'?(r.linked?'Linked checkout':'Preview only'):r.access?'Read only':'GitHub';
   function allTabs(list) {
     const menu=tag('div','menu repoMenu');
     for (const tab of list) {
@@ -289,7 +321,7 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
     const repo=selected?.kind==='github';
     source.hidden=identity.hidden=!repo;
     if(repo) {
-      const status=(data.canWrite?'Write':'Read only')+' · '+(data.remote?'GitHub':'Local')+' · '+data.branch;
+      const status=(data.remote?(data.canWrite?'Preview only':'Read only'):'Write')+' · '+(data.remote?'GitHub':'Local')+' · '+data.branch;
       source.append(tag('strong','clip',selected.title),tag('span','clip',status));
       source.title=description(selected)+' · '+data.branch;
       if(data.canWrite && data.remote)source.append(action('Link checkout',()=>manage(selected),'link'));
@@ -337,10 +369,17 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
     };
     extra.placeholder='Optional';
     folder.onchange=extra.oninput=update;
+    const progress=tag('div','download');progress.hidden=true;
     const submit=run('Copy',async current=>{
       if(!dest||dest.tab!==destination.value)throw Error('Choose a destination first.');
-      const result=await config('copy',{id:row.id,version:row.version,path:row.path,folder:folder.value,
-        subfolder:extra.value.trim(),destination:dest.tab,destinationScope:dest.scope});
+      const copyFiles=headers=>post('copy',{},JSON.stringify({id:row.id,version:row.version,path:row.path,folder:folder.value,
+        subfolder:extra.value.trim(),destination:dest.tab,destinationScope:dest.scope}),headers);
+      let result;
+      if(source.remote){
+        const control=transfer(progress,source.token);
+        try {result=await control.run(null,copyFiles)}
+        finally {control.finish()}
+      } else result=await copyFiles();
       if(current()){
         close();
         await open(dest.tab,true,result);
@@ -350,7 +389,7 @@ export function sharing({$,tag,button,post,get,open,toast,settingsChanged,update
     const maps=(row.maps||[]).filter(m=>m.id&&!m.extracted).length;
     const includes=maps?maps+' texture file'+(maps===1?'':'s'):row.sources?.length?row.sources.length+' effect files':'';
     modal('Copy to library',[tag('p','repoName',row.path+(includes?'  ·  Includes '+includes:'')),field('Destination',destination),
-      field('Folder',folder),field('New subfolder',extra),fullPath],[addTarget,cancel(),submit]);
+      field('Folder',folder),field('New subfolder',extra),fullPath,progress],[addTarget,cancel(),submit]);
     async function list() {
       const key=destination.value, current=++request;
       dest=null;folder.replaceChildren();submit.disabled=true;update();

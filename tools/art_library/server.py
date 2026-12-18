@@ -24,6 +24,8 @@ import subprocess
 HERE = Path(__file__).resolve().parent
 FROZEN = getattr(sys, "frozen", False)
 from sharing import copy_local
+import previews
+import transfers
 from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
 from bundles import purpose
 from libraries import Libraries, ReadOnly, absolute, default_assets, installation, picker
@@ -45,6 +47,7 @@ class LocalServer(ThreadingHTTPServer):
     def __init__(self, root, port=8767, *, profile=None, api=None):
         self.root = Path(root).resolve()
         self.identity = installation(self.root)
+        self.transfers = transfers.Transfers()
         self.token = secrets.token_urlsafe(32)
         self.last_seen = time.monotonic()
         self.thumbs = lru_cache(maxsize=256)(lambda path, version: thumbnail(path))
@@ -140,6 +143,20 @@ class Handler(BaseHTTPRequestHandler):
                     not secrets.compare_digest(self.headers.get("X-Local-Token", ""), srv.token)):
                 return self.json({"error": "Refresh the gallery before importing."}, 403)
             name = args.get("name", [""])[0]
+            if url.path == "/api/transfer":
+                return self.json(srv.transfers.status(name,args.get("cancel")==["1"]))
+            if url.path in ("/api/previews","/api/preview"):
+                if url.path == "/api/previews":
+                    view,check = hub.preview_view(key)
+                    plan = view.publisher.plan(view.catalog,check)
+                    return self.json(dict(plan,scope=view.scope))
+                size=int(self.headers.get("Content-Length","-1"))
+                if not scope or not 0<size<=previews.LIMIT:
+                    raise ValueError("Invalid preview upload.")
+                self.connection.settimeout(25)
+                view,check = hub.preview_view(key,scope)
+                view.publisher.publish(view.catalog,check,name,self.rfile.read(size))
+                return self.json({"saved":True})
             if url.path in {"/api/pick","/api/local","/api/options","/api/open","/api/remove",
                             "/api/select","/api/arrange","/api/destination",
                             "/api/change","/api/copy","/api/scan"}:
@@ -166,6 +183,7 @@ class Handler(BaseHTTPRequestHandler):
                     if view is dest or (view.catalog and view.catalog.assets == dest.catalog.assets):
                         raise ValueError("Choose a different library as the destination.")
                     def check_source():
+                        transfers.advance(finish=True)
                         hub.check_current(view)
                     if view.remote:
                         result = view.remote.copy(request,dest.catalog,check_source)
@@ -211,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             filename, kind = STATIC[url.path]
             return self.file(HERE / filename, kind)
         elif url.path == "/api/identity":
-            return self.json(dict(root=srv.identity,version=3))
+            return self.json(dict(root=srv.identity,version=4))
         elif url.path=="/api/usage":
             view = hub.view(key,scope)
             if not view.catalog:
@@ -226,13 +244,13 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/library":
             view = hub.view(key) if "tab" in args else hub.startup()
             if view is None:
-                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True))
+                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True,cacheMB=hub.cache_mb))
             snapshot = view.snapshot("refresh" in args)
             tabs=hub.tabs()
-            signature=hashlib.sha256(json.dumps([tabs,snapshot["project"]]).encode()).hexdigest()[:16]
+            signature=hashlib.sha256(json.dumps([tabs,snapshot["project"],hub.cache_mb]).encode()).hexdigest()[:16]
             tag = '"'+view.scope+'-'+snapshot["revision"]+'-'+signature+'"'
             if not self.cached(tag):
-                self.json(dict(snapshot, token=srv.token, tabs=tabs), tag=tag if view.catalog else None)
+                self.json(dict(snapshot, token=srv.token, tabs=tabs, cacheMB=hub.cache_mb), tag=tag if view.catalog else None)
             return
         elif url.path == "/api/details":
             view=hub.view(key,scope)
@@ -264,7 +282,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            self.route()
+            with self.server.transfers.track(self.headers.get("X-Download-ID")):
+                self.route()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
         except (KeyError, FileNotFoundError):
@@ -289,7 +308,7 @@ def existing_browser_server(root, port):
     try:
         conn.request("GET", "/api/identity")
         response = conn.getresponse()
-        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=3):
+        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=4):
             return f"http://127.0.0.1:{port}/"
     except (OSError, ValueError, http.client.HTTPException):
         pass

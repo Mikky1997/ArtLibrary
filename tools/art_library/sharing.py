@@ -14,6 +14,7 @@ from changes import Locked, move_set
 from github import LIMIT
 from media_types import unique_id
 import effects
+import previews
 
 
 def directories(api, url, tree):
@@ -50,7 +51,7 @@ def entries(api, url, tree):
             raise Locked("Choose a smaller folder.")
         for e in data["tree"]:
             name = prefix + e["path"]
-            if e["type"] == "tree" and visible_folder(PurePosixPath(name)):
+            if e["type"] == "tree" and (visible_folder(PurePosixPath(name)) or name in (".artlibrary", ".artlibrary/previews")):
                 pending.append((name + "/", e["sha"]))
             yield {**e, "path": name}
 
@@ -66,8 +67,13 @@ class Remote:
         self.files, self.paths, self.items, self.thumbs = {}, {}, {}, {}
         self.folders = {""}
         self.skipped = 0
+        generated = {}
         for e in entries(api, url, tree):
             name = e["path"]
+            if (name.startswith(previews.FOLDER) and e["type"]=="blob" and e["mode"]=="100644"
+                    and (name==previews.INDEX or previews.NAME.fullmatch(name[len(previews.FOLDER):]))):
+                generated[name] = e
+                continue
             if not visible_folder(PurePosixPath(name)):
                 continue
             try:
@@ -83,13 +89,15 @@ class Remote:
         for name in self.files:
             key = name.casefold()
             self.bycase[key] = name if key not in self.bycase else None
-        self._list()
+        self.thumbs, hidden = previews.github_previews(api,url,self.files,generated)
+        self._list(hidden)
+        # Only the verified thumbnails are addressable, never the index or hidden files.
+        self.files.update({p:generated[p] for p in self.thumbs.values() if p in generated})
 
     def _uid(self, name):
         return "peer-" + unique_id(f"{self.repo}/{self.folder}/{name}")
 
-    def _list(self):
-        hidden = set()
+    def _list(self, hidden):
         models = (".glb",".fbx")
         for name in self.files:
             path = PurePosixPath(name)
@@ -197,7 +205,7 @@ class Remote:
             uid = self._uid(dep)
             self.paths[uid] = dep
             maps.append(dict(id=uid, version=self.version, format=PurePosixPath(dep).suffix[1:].upper(),
-                             name=label, role=role, path=dep))
+                             name=label, role=role, path=dep, size=self.files[dep]["size"]))
         info.update(textures=len(maps), missing=missing)
         if isinstance(settings.get("turn"),int):
             info["turn"] = settings["turn"]
@@ -222,8 +230,11 @@ class Remote:
         name = self.check(uid,version)
         if small:
             name = self.thumbs[name]
+        if small:
+            data = self.api.blob(self.url,self.files[name])
+            return data, PurePosixPath(name).suffix[1:].upper()
         data,info = self._load(name)
-        if not small and uid in self.items:
+        if uid in self.items:
             if name.lower().endswith((".glb",".fbx")):
                 self._model(name,info)
             with self.lock:

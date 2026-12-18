@@ -3,7 +3,8 @@ import {createElement, ArrowLeft, Box, Music, Film, ChevronRight, Copy, FileSear
         RotateCcw, Search, Upload} from 'lucide';
 import {createViewer, clearTiles, modelTile} from './models.js';
 import {directoryItems,dropItems} from './drop.js';
-import {previews,mediaPath as url} from './downloads.js';
+import {publisher} from './publish.js';
+import {previews,transfer,mediaPath as url} from './downloads.js';
 import {sharing,fillFolders,getLibrary} from './share.js';
 import {importEditor} from './edit.js';
 import {fileActions} from './actions.js';
@@ -50,6 +51,7 @@ let expandedCategories=new Set();
 const locations=new Map();
 const files = $('#files'), search = $('#search'), full = $('#full'), stage = $('#stage');
 const img = $('#art'), canvas = $('#model'), placeholder = $('#placeholder');
+let download, selection=0;
 let zoom=1, tx=0, ty=0, drag, temporary, previewKey;
 function transform() {
   img.style.transform = 'translate('+tx+'px,'+ty+'px) scale('+zoom+')';
@@ -92,7 +94,10 @@ async function present(row) {
     if(!row)placeholder.textContent=peer?'Select an asset to preview':'Select a local asset to preview';
     return;
   }
+  const request=++selection;
   previewKey = key;
+  download?.cancel();download?.finish();download=null;
+  let inflight;
   const model = ['GLB','FBX'].includes(row?.format);
   viewer?.clear();
   if(mediaURL) {URL.revokeObjectURL(mediaURL);mediaURL=null}
@@ -107,26 +112,34 @@ async function present(row) {
   $('.viewActions').hidden = !row || !!row.error;
   $('#zoom').hidden = !row || model || !!row.error;
   if (!row || row.error) {
-    placeholder.textContent = row?.error || (peer ? 'Read-only preview' : 'Select an asset to preview');
+    placeholder.textContent = row?.error || (peer ? 'Select an asset to preview' : 'Select an asset to preview');
     return;
   }
   reset();
   $('#expandedHeading strong').textContent = row.name;
   placeholder.textContent = 'Loading preview…';
   function fail(message) {
-    if (previewKey !== key) return;
+    if (request!==selection) return;
+    inflight?.finish();
     placeholder.hidden = false; placeholder.textContent = message;
+    if(row.remote) {
+      const retry=button('secondary','Retry',()=>{previewKey=null;present(row)});
+      retry.append('Retry');
+      placeholder.append(retry);
+    }
     $('.viewActions').hidden = $('#zoom').hidden = true;
     canvas.hidden = img.hidden = true;
   }
   if (row.remote) {
     try {
-      const blob=await previews.get(row);
-      if (previewKey!==key) return;
+      placeholder.hidden=true;
+      download=inflight=transfer($('#previewDownload'),library.token);
+      const blob=await previews.get(row,inflight);
+      if (request!==selection) return;
       const query=new URLSearchParams({tab:library.tab,scope:library.scope,id:row.id,v:row.version});
       const response=await fetch('/api/details?'+query,{cache:'no-store'});
       const meta=await response.json();
-      if (previewKey!==key) return;
+      if (request!==selection) return;
       if (!response.ok) throw Error(meta.error);
       Object.assign(row,meta);
       for(const map of row.maps||[])map.route=row.route;
@@ -136,13 +149,16 @@ async function present(row) {
         library.items=library.items.filter(item=>!attached.has(item.id));
         draw();
       } else if(!temporary)details(row);
-      if(!model) mediaURL=URL.createObjectURL(blob.asBlob());
+      if(!model) {
+        mediaURL=URL.createObjectURL(blob.asBlob());
+        inflight.finish();placeholder.hidden=false;
+      }
     } catch(err) {return fail(err.message)}
   }
   if (row.playback) {
     const media=tag(row.playback);
     media.controls=true;media.preload='metadata';media.loop=row.playback==='video';
-    media.onloadedmetadata=()=>{if (previewKey===key) placeholder.hidden=true};
+    media.onloadedmetadata=()=>{if (request===selection) placeholder.hidden=true};
     media.onerror=()=>{player.hidden=true;fail('This clip cannot play in this browser. Check the file and codec.')};
     media.src=mediaURL||url(row);
     $('#zoom').hidden=$('#reset').hidden=true;
@@ -153,12 +169,11 @@ async function present(row) {
     canvas.hidden = false;
     try {
       viewer ||= createViewer(canvas);
-      viewer.show(row,$('#transport')).then(()=>{
-        if(key===previewKey) {placeholder.hidden=true;modelTools()}
-      })
-        .catch(err=>{console.warn(err.message);fail('This model could not be previewed.')});
-    } catch {
-      fail('3D previews require WebGL 2. Check browser graphics acceleration.');
+      await viewer.show(row,$('#transport'),inflight);
+      inflight?.finish();
+      if(request===selection) {placeholder.hidden=true;modelTools()}
+    } catch(err) {
+      fail(viewer?(err.message||'This model could not be previewed.'):'3D previews require WebGL 2. Check browser graphics acceleration.');
     }
   } else {
     img.alt = row.name;
@@ -309,6 +324,38 @@ function select(row) {
   details(row);
 }
 
+// Browser-native lazy images can fetch several screens ahead. Limit GitHub
+// requests to visible cards, sharing the same bounded cache as full previews.
+let thumbnailsInFlight=0;
+const visibleThumbs=new Set();
+const remoteImages=new IntersectionObserver(entries=>{
+  for(const entry of entries) {
+    if(entry.isIntersecting)visibleThumbs.add(entry.target);
+    else visibleThumbs.delete(entry.target);
+  }
+  loadVisible();
+});
+function loadVisible() {
+  while(visibleThumbs.size && thumbnailsInFlight<3) {
+    const picture=visibleThumbs.values().next().value;
+    visibleThumbs.delete(picture);
+    remoteImages.unobserve(picture);
+    if(!picture.isConnected)continue;
+    thumbnailsInFlight++;
+    showThumbnail(picture).finally(()=>{thumbnailsInFlight--;loadVisible()});
+  }
+}
+async function showThumbnail(picture) {
+  let source;
+  try {
+    const file=await previews.get(picture.item,null,true);
+    if(!picture.isConnected)return;
+    source=URL.createObjectURL(file.asBlob());
+    picture.src=source;
+    await picture.decode();
+  } catch {picture.classList.add('failed')}
+  finally {if(source)URL.revokeObjectURL(source)}
+}
 function tile(row) {
   const el = button('tile',row.name+' · '+row.path,()=>select(row));
   el.dataset.id = row.id;
@@ -319,7 +366,8 @@ function tile(row) {
   if (!row.error && (peer ? row.thumb : !row.playback)) {
     const picture=tag('img');
     picture.alt='';
-    if (model&&!peer) modelTile(picture,row);
+    if (peer) {picture.item=row;remoteImages.observe(picture)}
+    else if (model) modelTile(picture,row);
     else {
       picture.loading='lazy'; picture.src=url(row,true);
       picture.onerror=()=>picture.classList.add('failed');
@@ -421,7 +469,7 @@ function draw(resetScroll=false) {
   for (const b of document.querySelectorAll('[data-layout]')) press(b,b.dataset.layout===layout);
   const gallery=$('#gallery'), results=$('#results'), empty=$('#results .empty');
   const pos=results.scrollTop;
-  clearTiles();
+  clearTiles();remoteImages.disconnect();visibleThumbs.clear();
   gallery.className=layout;
   const batch=180;
   let shown=0;
@@ -453,11 +501,11 @@ function draw(resetScroll=false) {
   select(visibleRows[activeIndex] || (peer?undefined:visibleRows[0]));
 }
 
-async function post(path,query={},data='{}') {
+async function post(path,query={},data='{}',headers={}) {
   const selectedTab=library;
   const response=await fetch('/api/'+path+'?'+new URLSearchParams({...query,
     tab:selectedTab.tab,scope:selectedTab.scope||''}),{
-    method:'POST',headers:{'X-Local-Token':selectedTab.token},body:data});
+    method:'POST',headers:{...headers,'X-Local-Token':selectedTab.token},body:data});
   const result=await response.json();
   if (!response.ok) throw Error(result.error);
   return result;
@@ -466,6 +514,8 @@ function render(data,initial=false,saved=null,reveal=null) {
   if(data.empty)data={...data,tab:'',items:[],folders:[],label:'Art Library'};
   const changed=data.scope!==library?.scope;
   library=data;
+  previews.resize(data.cacheMB||256);
+  if(initial)refreshPreviews();
   if(changed)actions.reset();
   peer=!!data.remote;
   lookup=new Map();
@@ -644,7 +694,8 @@ document.onkeydown=e=>{
     expand(selected);
   }
 };
-const shares=sharing({$,tag,button,post,toast,get:()=>library,open:openTab,updateTabs:tabs=>{library.tabs=tabs;shares.tabs(library)},settingsChanged:tab=>{
+const refreshPreviews=publisher(()=>library,toast);
+const shares=sharing({refreshPreviews,$,tag,button,post,toast,get:()=>library,open:openTab,updateTabs:tabs=>{library.tabs=tabs;shares.tabs(library)},settingsChanged:tab=>{
   previews.clear();locations.delete(tab);
 }});
 const actions=fileActions({$,tag,button,post,toast,snapshot:()=>library,redraw:()=>draw(),changed:result=>{

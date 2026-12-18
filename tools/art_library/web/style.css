@@ -285,3 +285,12 @@ form .error:empty {display:none}
 @media(min-width:901px){.bar h1{margin-right:10px}}
 @media(max-width:970px) and (min-width:901px){#creators{max-width:calc(100% - 570px)}}
 @media(max-width:740px){#creators .addLibrary span {display:none}}
+
+#actionDialog hr {border:0;border-top:1px solid var(--line);margin-bottom:0}
+#actionDialog .help:empty {display:none}
+.cacheRow {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.download {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:13px}
+.download progress {width:min(230px,80%);height:8px;accent-color:#9fccff}
+.download span {max-width:90%;overflow-wrap:anywhere;text-align:center}
+#previewDownload {position:absolute;inset:0;padding:10px}
+#placeholder button {pointer-events:auto}

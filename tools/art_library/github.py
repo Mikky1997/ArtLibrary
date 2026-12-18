@@ -10,6 +10,7 @@ import tempfile
 from urllib.parse import quote
 
 from changes import Locked
+import transfers
 
 LIMIT = 100 * 1024**2
 PROFILE = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]{0,38})/([A-Za-z0-9_][A-Za-z0-9_.-]{0,99})")
@@ -54,6 +55,7 @@ class GitHub:
         self.token=credential()
 
     def request(self,path,*,limit=2**20,optional=(),raw=False):
+        transfers.advance()
         conn=http.client.HTTPSConnection("api.github.com",timeout=90)
         headers={"User-Agent":"Nevermore-Art-Library","Authorization":b"Bearer "+self.token,
                  "Accept":"application/vnd.github.raw+json" if raw else "application/vnd.github+json"}
@@ -64,9 +66,28 @@ class GitHub:
                 return None
             if response.status in (409,422):
                 raise Locked("This repository has no readable branch yet.")
+            if response.status==401:
+                raise ValueError("GitHub sign-in expired. Refresh the tab and sign in again.")
+            if response.status in (403,429):
+                if response.getheader("X-RateLimit-Remaining")=="0" or response.status==429:
+                    raise ValueError("GitHub request limit reached. Wait and retry.")
+                raise ValueError("GitHub denied access. Check repository permissions and organization access.")
+            if response.status==404:
+                raise ValueError("GitHub could not find this resource. Check the address, invitation and signed-in account.")
             if not 200<=response.status<300:
                 raise ValueError(f"GitHub returned {response.status}. Check your sign-in, access and the repository address.")
-            data=response.read(limit+1)
+            if raw and transfers.current.get():
+                data=bytearray()
+                while len(data)<=limit:
+                    transfers.advance()
+                    chunk=response.read(min(128*1024,limit+1-len(data)))
+                    if not chunk:
+                        break
+                    transfers.advance(len(chunk))
+                    data.extend(chunk)
+                data=bytes(data)
+            else:
+                data=response.read(limit+1)
             if len(data)>limit:
                 raise ValueError("This download exceeds the library limit.")
             return data if raw else json.loads(data)
@@ -106,5 +127,5 @@ class GitHub:
         if len(data)!=size or hashlib.sha1(f"blob {size}\0".encode()+data).hexdigest()!=sha:
             raise Locked("The file does not match this revision. Refresh the repository.")
         if data.startswith(b"version https://git-lfs.github.com/spec/"):
-            raise Locked("This is a Git LFS pointer. Open the downloaded files locally.")
+            raise Locked("Git LFS stores this file separately. Download it with Git LFS and open the local folder.")
         return data

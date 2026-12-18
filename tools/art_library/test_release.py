@@ -39,6 +39,7 @@ def run(temp,game,browser):
                 break
             except OSError:
                 time.sleep(.12)
+        assert initial['cacheMB']==256
         page.goto(url)
         button=lambda name:page.get_by_role("button",name=name,exact=True)
         if not game:

@@ -15,6 +15,7 @@ from changes import Changes, Locked
 from github import GitHub, address
 from sharing import Remote, directories, descend
 from watch import ChangeFlags
+from previews import Publisher
 
 
 class ReadOnly(Locked):
@@ -87,6 +88,7 @@ class View:
         self.branch, self.head = branch, head
         self.write = write
         self.changes = None
+        self.publisher = Publisher() if catalog and not key.isdecimal() else None
         if catalog:
             catalog.watch = ChangeFlags([catalog.assets])
             self.changes = Changes(catalog)
@@ -126,8 +128,11 @@ class Libraries:
         # Ordered by the user. Tab IDs stay the same across reorders and renames.
         self.records = {}
         self.last_local = ""
+        self.cache_mb = 256
         if source.is_file():
             saved = json.loads(source.read_text(encoding="utf-8"))
+            if saved.get("cacheMB") in (256,512,1024):
+                self.cache_mb = saved["cacheMB"]
             if "tabs" in saved:
                 self.records = saved["tabs"]
                 self.last_local = saved.get("lastLocal", "")
@@ -148,7 +153,7 @@ class Libraries:
     def save(self):
         self.profile.parent.mkdir(exist_ok=True,parents=True)
         tmp = self.profile.with_suffix(".tmp-"+secrets.token_hex(5))
-        tmp.write_text(json.dumps({"tabs": self.records, "lastLocal": self.last_local}), encoding="utf-8")
+        tmp.write_text(json.dumps({"tabs": self.records, "lastLocal": self.last_local, "cacheMB":self.cache_mb}), encoding="utf-8")
         tmp.replace(self.profile)
 
     def startup(self):
@@ -171,7 +176,7 @@ class Libraries:
                     path = Path(item["path"])
                     title = (path.parent.name if path.name.casefold()=="assets" else "") or path.name or str(path)
                     result.append(dict(tab=key, kind="local", name=item.get("alias") or title,
-                                       title=title, directory=str(path), access="Write"))
+                                       title=title, directory=str(path), access="Write", sharedPreviews=bool(item.get("sharedPreviews"))))
                 else:
                     title = item["url"].removeprefix("https://github.com/")
                     result.append(dict(tab=key, kind="github", name=item.get("alias") or title.split("/")[-1],
@@ -187,11 +192,18 @@ class Libraries:
             order = req.get("order", list(self.records))
             if not isinstance(order, list) or len(order)!=len(self.records) or set(order)!=self.records.keys():
                 raise Locked("The list of tabs changed. Refresh before reordering.")
+            if "cacheMB" in req and req["cacheMB"] not in (256,512,1024):
+                raise Locked("Choose a supported cache size.")
+            if "sharedPreviews" in req and ("path" not in self.records[key] or type(req["sharedPreviews"]) is not bool):
+                raise ReadOnly("Only local folders can generate shared previews.")
             if "name" in req:
                 name = req["name"].strip()
                 if len(name)>60 or any(ord(c)<32 for c in name):
                     raise Locked("Choose a tab name up to 60 characters long.")
                 self.records[key]["alias"] = name
+            if "sharedPreviews" in req:
+                self.records[key]["sharedPreviews"] = req["sharedPreviews"]
+            self.cache_mb = req.get("cacheMB",self.cache_mb)
             self.records = {k:self.records[k] for k in order}
             self.save()
             return {"tabs": self.tabs()}
@@ -220,6 +232,17 @@ class Libraries:
             if remember:
                 self.save()
             return {"tab":key}
+
+    def preview_view(self, key, scope=None):
+        with self.lock:
+            if not self.records.get(key,{}).get("sharedPreviews") or key.isdecimal():
+                raise ReadOnly("Enable shared thumbnails for this local folder first.")
+            view = self.view(key,scope)
+        def check():
+            self.check_current(view)
+            if not self.records.get(key,{}).get("sharedPreviews"):
+                raise ReadOnly("Shared thumbnails are disabled.")
+        return view,check
 
     def select(self, req):
         key = req["tab"]

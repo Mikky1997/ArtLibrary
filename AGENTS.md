@@ -13,11 +13,11 @@ Art Library opens the local web app in the default browser. The Python service l
 
 Use the signed-in account's effective GitHub access. There is no artist roster or publication protocol. Art Library only reads GitHub. A remote tab shows a selected folder on the default branch. Require an explicit matching checkout, fresh Write permission, current scope and unchanged branch and commit for local edits through that tab. Never run Git mutations in the app. Keep local folders independent of GitHub. Bind cross-library operations to both tab IDs and scopes. Never use the visible name or position to choose a destination.
 
-List folders and existing thumbnails first. Load individual previews and dependencies from a pinned tree on demand. Use a 256 MiB memory cache per window. Install an independent copy only on explicit request. Validate every path, dependency and destination before publishing the staged files. Never overwrite a collision.
+List folders and existing thumbnails first. Load individual previews and dependencies from a pinned tree on demand. Default to a 256 MiB memory cache per window with 512 MiB and 1 GiB options. Only opted-in local folders may generate .artlibrary/previews for sharing. Exclude Git-ignored originals and dependencies. Leave manual thumbnails intact. Never include a creator’s preview files in the app ZIP. Install an independent copy only on explicit request. Validate every path, dependency and destination before publishing the staged files. Never overwrite a collision.
 
 ## Checks
 
 Build from PowerShell 7 with uv, Node and the .NET Framework compiler using `pwsh -File tools/art_library/build.ps1`. Use `-OutputDirectory` for a candidate build. Package with `.art-cache/gallery/venv/Scripts/python.exe tools/art_library/portable.py`. Use disposable roots and headless tests. Keep the owner's desktop and real GitHub accounts out of automated tests.
 
 - Run `.art-cache/gallery/venv/Scripts/python.exe -B -m unittest discover -s tools/art_library -p 'test_[cws]*.py'` and `node tools/art_library/test_downloads.mjs`.
-- Use a Python environment with Playwright and Pillow for test_team_browser.py and test_release.py. The optional test_gallery.py integration uses the game checkout's existing models. Captures and binaries belong in ignored folders.
+- Use a Python environment with Playwright and Pillow for test_team_browser.py, test_preview_browser.py and test_release.py. The optional test_gallery.py integration uses the game checkout's existing models. Captures and binaries belong in ignored folders.

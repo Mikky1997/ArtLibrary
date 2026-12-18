@@ -186,10 +186,10 @@ export function createViewer(canvas) {
       reset();
       return current.choice;
     },
-    async show(row,controls) {
+    async show(row,controls,download) {
     clear();
     const active = request;
-    const remote=row.remote?await teamModel(row):null;
+    const remote=row.remote?await teamModel(row,download):null;
     let next;
     try {
       if(active!==request)return;
@@ -209,34 +209,44 @@ export function createViewer(canvas) {
 // One renderer for all visible cards.
 const thumbs = new Map();
 let tileView, queue = Promise.resolve();
+function enqueue(task) {
+  const result=queue.then(task);
+  queue=result.catch(()=>{});
+  return result;
+}
+async function renderTile(row, stamp) {
+  const key = stamp || JSON.stringify([row.route,row.id,row.version,row.turn,row.tints]);
+  if (!thumbs.has(key)) {
+    tileView ||= renderer(document.createElement('canvas'));
+    const {scene, aspect} = await load(row);
+    tileView.setSize(420, 365, false);
+    try {
+      const lens = camera();
+      const portrait = !row.status && row.category === 'Characters';
+      fit(lens,420/365,aspect, portrait ? .74 : 1.16);
+      if (portrait) {
+        lens.position.y += aspect.y*.17;
+        lens.lookAt(0,aspect.y*.17,0);
+      }
+      tileView.render(scene,lens);
+      if (thumbs.size >= 96) thumbs.delete(thumbs.keys().next().value);
+      thumbs.set(key,tileView.domElement.toDataURL('image/webp',.91));
+    } finally {
+      release(scene);
+    }
+  }
+  return thumbs.get(key);
+}
+export function sharedModelTile(row, stamp) {
+  return enqueue(()=>renderTile(row,stamp));
+}
 const visible = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) {
     if (!isIntersecting) continue;
     visible.unobserve(target);
-    queue = queue.then(async () => {
+    enqueue(async () => {
       if (!target.isConnected) return;
-      const row = target.item;
-      const key = row.id + row.version;
-      if (!thumbs.has(key)) {
-        tileView ||= renderer(document.createElement('canvas'));
-        const {scene, aspect} = await load(row);
-        tileView.setSize(420, 365, false);
-        try {
-          const lens = camera();
-          const portrait = !row.status && row.category === 'Characters';
-          fit(lens,420/365,aspect, portrait ? .74 : 1.16);
-          if (portrait) {
-            lens.position.y += aspect.y*.17;
-            lens.lookAt(0,aspect.y*.17,0);
-          }
-          tileView.render(scene,lens);
-          if (thumbs.size >= 96) thumbs.delete(thumbs.keys().next().value);
-          thumbs.set(key,tileView.domElement.toDataURL('image/webp',.91));
-        } finally {
-          release(scene);
-        }
-      }
-      target.src = thumbs.get(key);
+      target.src = await renderTile(target.item);
     }).catch(error => {
       console.warn('Thumbnail unavailable', error.message);
       target.classList.add('failed');

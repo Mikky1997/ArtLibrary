@@ -1,4 +1,55 @@
-// Each tab owns its bytes. The current decoder and renderer have separate lifetimes.
+// The budget covers downloaded bytes in this window. Decoders and GPU allocations are separate.
+const MiB=1024*1024;
+export function transfer(panel,token) {
+  const label=document.createElement('span'), stop=document.createElement('button');
+  const bar=document.createElement('progress');
+  stop.type='button';stop.className='secondary';stop.textContent='Cancel download';
+  panel.replaceChildren(label,bar,stop);
+  panel.hidden=false;
+  let cancelled=false,active=null;
+  function cancel() {
+    cancelled=true;
+    stop.disabled=true;
+    label.textContent='Cancelling…';
+    active?.();
+  }
+  stop.onclick=cancel;
+  async function run(row,task) {
+    if(cancelled)throw Error('Download cancelled.');
+    const id=crypto.randomUUID();
+    let finished=false,busy=false;
+    const name=row?.name||'files';
+    label.textContent='Downloading '+name+'…';
+    bar.removeAttribute('value');
+    async function report() {
+      if(finished||busy)return;
+      busy=true;
+      try {
+        const resp=await fetch('/api/transfer?name='+id+(cancelled?'&cancel=1':''),{
+          method:'POST',headers:{'X-Local-Token':token},cache:'no-store'});
+        const data=await resp.json();
+        if(finished||cancelled||data.received==null)return;
+        if(data.finishing){stop.disabled=true;label.textContent='Finishing copy…';return}
+        label.textContent='Downloading '+name+' · '+(data.received/MiB).toFixed(1)+
+          (row?.size?' of '+(row.size/MiB).toFixed(1):'')+' MB';
+        if(row?.size){bar.max=row.size;bar.value=data.received}
+      } catch {} // The download itself reports failures.
+      finally {busy=false}
+    }
+    active=report;
+    const timer=setInterval(report,250);
+    try {
+      const result=await task({'X-Download-ID':id});
+      if(cancelled && row)throw Error('Download cancelled.');
+      return result;
+    } finally {
+      clearInterval(timer);finished=true;active=null;
+    }
+  }
+  return {run,cancel,get cancelled(){return cancelled},finish(){
+    if(label.parentNode===panel){panel.replaceChildren();panel.hidden=true}
+  }};
+}
 export class PreviewCache {
   constructor(limit=256*1024*1024) {
     this.limit=limit;
@@ -6,32 +57,45 @@ export class PreviewCache {
     this.pending=new Map();
     this.bytes=0;
   }
-  async get(row) {
-    const key=mediaPath(row);
+  resize(mb) {
+    if(![256,512,1024].includes(mb))throw Error('Unsupported cache size.');
+    this.limit=mb*MiB;
+    this.trim();
+  }
+  trim(incoming=0) {
+    while(this.bytes+incoming>this.limit && this.files.size) {
+      const oldest=this.files.keys().next().value;
+      this.bytes-=this.files.get(oldest).size;
+      this.files.delete(oldest);
+    }
+  }
+  async get(row,control,small=false) {
+    const key=mediaPath(row,small);
     if (this.files.has(key)) {
       const hit=this.files.get(key);
       this.files.delete(key);
       this.files.set(key,hit);
       return hit;
     }
-    if (this.pending.has(key)) return this.pending.get(key);
-    const job=(async()=>{
-      const response=await fetch(key,{cache:'no-store'});
+    const active=this.pending.get(key);
+    if(active&&!active.control?.cancelled)return active;
+    const read=async headers=>{
+      const response=await fetch(key,{cache:'no-store',headers});
       if (!response.ok) throw Error((await response.json()).error || 'Preview unavailable. Refresh the repository.');
-      const bytes=await response.arrayBuffer();
-      const blob={bytes,type:response.headers.get('Content-Type'),size:bytes.byteLength,
+      return {bytes:await response.arrayBuffer(),type:response.headers.get('Content-Type')};
+    };
+    const job=(async()=>{
+      const {bytes,type}=await (control?control.run(row,read):read({}));
+      const blob={bytes,type,size:bytes.byteLength,
         arrayBuffer:async()=>bytes.slice(0),asBlob:()=>new Blob([bytes],{type:blob.type})};
       if (this.pending.get(key)===job && blob.size<=this.limit) {
-        while(this.bytes+blob.size>this.limit) {
-          const oldest=this.files.keys().next().value;
-          this.bytes-=this.files.get(oldest).size;
-          this.files.delete(oldest);
-        }
+        this.trim(blob.size);
         this.files.set(key,blob);
         this.bytes+=blob.size;
       }
       return blob;
     })();
+    job.control=control;
     this.pending.set(key,job);
     try {return await job}
     finally {if(this.pending.get(key)===job)this.pending.delete(key)}
@@ -41,14 +105,14 @@ export class PreviewCache {
 export const previews=new PreviewCache();
 globalThis.addEventListener?.('pagehide',()=>previews.clear());
 
-export async function teamModel(row) {
-  const file=await previews.get(row);
+export async function teamModel(row,control) {
+  const file=await previews.get(row,control);
   const urls=[];
   try {
     const maps=[];
     for (const map of row.maps) {
       if (map.id && (row.format==='FBX'||map.role==='Base color')) {
-        const url=URL.createObjectURL((await previews.get(map)).asBlob());
+        const url=URL.createObjectURL((await previews.get(map,control)).asBlob());
         urls.push(url);
         maps.push({...map,url});
       } else maps.push(map);
