@@ -1,0 +1,15 @@
+{
+  "name": "nevermore-art-library",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild web/app.js --bundle --format=esm --minify --legal-comments=linked --outfile=dist/app.js"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

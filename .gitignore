@@ -1,0 +1,14 @@
+/.art-cache/
+/tools/art_library/dist/
+/tools/art_library/node_modules/
+__pycache__/
+*.pyc
+*.exe
+*.zip
+*.log
+*.tmp
+.env
+.env.*
+/assets/
+Thumbs.db
+desktop.ini

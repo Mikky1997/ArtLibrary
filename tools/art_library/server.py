@@ -1,0 +1,309 @@
+"""Local-only gallery. Run directly in development, or from assets/Studio/Open Studio.exe."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import threading
+import io
+from functools import lru_cache
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import re
+from pathlib import Path
+import secrets
+import shutil
+import sys
+import time
+from urllib.parse import urlsplit, parse_qs
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+FROZEN = getattr(sys, "frozen", False)
+from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
+from bundles import purpose
+from libraries import Libraries, ReadOnly, absolute, default_assets, installation, picker
+
+STATIC = {"/": ("web/index.html", "text/html; charset=utf-8"),
+          "/notices": ("dist/notices.txt", "text/plain; charset=utf-8"),
+          "/app.js": ("dist/app.js", "text/javascript; charset=utf-8"),
+          "/style.css": ("web/style.css", "text/css; charset=utf-8")}
+TYPES = {"PNG": "image/png", "JPEG": "image/jpeg", "JPG": "image/jpeg",
+         "SVG": "image/svg+xml", "WEBP": "image/webp", "GLB": "model/gltf-binary", "FBX":"application/octet-stream",
+         "WAV":"audio/wav","OGG":"audio/ogg","MP3":"audio/mpeg","FLAC":"audio/flac",
+         "M4A":"audio/mp4","MP4":"video/mp4","WEBM":"video/webm"}
+
+
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+    request_queue_size = 32
+
+    def __init__(self, root, port=8766, *, profile=None, api=None):
+        self.root = Path(root).resolve()
+        self.identity = installation(self.root)
+        self.libraries = Libraries(self.root,profile,api)
+        self.token = secrets.token_urlsafe(32)
+        self.last_seen = time.monotonic()
+        self.thumbs = lru_cache(maxsize=256)(lambda path, version: thumbnail(path))
+        super().__init__(("127.0.0.1", port), Handler)
+        self.address = f"127.0.0.1:{self.server_port}"
+        self.url = "http://" + self.address
+
+    def server_close(self):
+        self.libraries.close()
+        super().server_close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, kind, size, tag=None, segment=None):
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(size))
+        if kind.startswith(("audio/","video/")):
+            self.send_header("Accept-Ranges","bytes")
+            if segment:
+                self.send_header("Content-Range","bytes "+segment)
+        self.send_header("Cache-Control", "private, no-cache" if tag else "no-store")
+        if tag:
+            self.send_header("ETag", tag)
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
+                         "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob:; "
+                         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.end_headers()
+
+    def binary(self, data, kind, code=200, tag=None):
+        self.reply(code, kind, len(data), tag)
+        self.wfile.write(data)
+
+    def json(self, body, code=200, tag=None):
+        self.binary(json.dumps(body, ensure_ascii=False).encode(), "application/json", code, tag)
+
+    def file(self, path, kind, tag=None):
+        with path.open("rb") as f:
+            size=os.fstat(f.fileno()).st_size
+            if "Range" in self.headers and kind.startswith(("audio/","video/")):
+                m=re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})",self.headers["Range"])
+                if not m or not (m[1] or m[2]):
+                    return self.reply(416,kind,0,segment="*/"+str(size))
+                start=int(m[1]) if m[1] else max(0,size-int(m[2]))
+                end=min(size-1,int(m[2])) if m[1] and m[2] else size-1
+                if end<start:
+                    return self.reply(416,kind,0,segment="*/"+str(size))
+                remaining=end-start+1
+                self.reply(206,kind,remaining,tag,f"{start}-{end}/{size}")
+                f.seek(start)
+                while remaining:
+                    chunk=f.read(min(remaining,128*1024))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining-=len(chunk)
+                return
+            self.reply(200, kind, size, tag)
+            shutil.copyfileobj(f, self.wfile, length=128 * 1024)
+
+    def cached(self, etag):
+        if self.headers.get("If-None-Match") == etag:
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return True
+        return False
+
+    def route(self):
+        srv = self.server
+        if self.headers.get("Host") != srv.address or self.headers.get("Origin", srv.url) != srv.url:
+            return self.json({"error": "Use the local Art Library address."}, 403)
+        url = urlsplit(self.path)
+        args = parse_qs(url.query)
+        hub = srv.libraries
+        key = args.get("tab", ["local"])[0]
+        scope = args.get("scope", [""])[0]
+        if self.command == "POST":
+            if (self.headers.get("Origin") != srv.url or
+                    not secrets.compare_digest(self.headers.get("X-Local-Token", ""), srv.token)):
+                return self.json({"error": "Refresh the gallery before importing."}, 403)
+            name = args.get("name", [""])[0]
+            if url.path in {"/api/pick","/api/local","/api/options","/api/open","/api/remove",
+                            "/api/change","/api/copy","/api/scan"}:
+                size=int(self.headers.get("Content-Length","-1"))
+                if not 0 < size <= 65536:
+                    raise ValueError("Invalid request.")
+                request=json.loads(self.rfile.read(size))
+                if not isinstance(request,dict):
+                    raise ValueError("Invalid request.")
+                if url.path == "/api/pick":
+                    return self.json({"path":picker()})
+                if url.path == "/api/local":
+                    path = absolute(request["path"])
+                    if request.get("detect"):
+                        path = default_assets(path) or path
+                    return self.json(hub.local(path))
+                configs={"/api/open":hub.open_repo, "/api/remove":hub.remove, "/api/options":hub.options}
+                if url.path in configs:
+                    return self.json(configs[url.path](request))
+                if url.path == "/api/copy":
+                    view = hub.view(key,scope)
+                    if not view.remote:
+                        raise ValueError("Open a GitHub preview first.")
+                    dest = hub.view(request["destination"],request["destinationScope"],edit=True)
+                    result = view.remote.copy(request,dest.catalog)
+                    return self.json(result,201)
+                view = hub.view(key,scope,edit=True)
+                lib = view.catalog
+                if url.path == "/api/scan":
+                    if not lib.observe_project():
+                        raise ValueError("Open a game library to rebuild references.")
+                    view.changes.index.request(rebuild=True)
+                    return self.json({"pending":True})
+                result=view.changes.apply(request)
+                if lib.observe_project():
+                    view.changes.index.request()
+                return self.json(result)
+            view = hub.view(key,scope,edit=True)
+            lib = view.catalog
+            if url.path == "/api/folder":
+                folder = lib.new_category(name,args.get("parent",[""])[0])
+                return self.json({"folder": folder}, 201)
+            if url.path in ("/api/import", "/api/package", "/api/inspect"):
+                size = int(self.headers.get("Content-Length", "-1"))
+                if not 0 < size <= MAX_BYTES:
+                    return self.json({"error": "Choose a file up to 256 MB."}, 413)
+                self.connection.settimeout(40)
+                data = self.rfile.read(size)
+                if len(data) != size:
+                    raise ValueError("Incomplete transfer. Please try again.")
+                if url.path=="/api/inspect":
+                    ext = Path(valid_name(name)).suffix.lower()
+                    if ext not in (".glb",".fbx"):
+                        raise ValueError("Choose a GLB or FBX.")
+                    info=inspect_file(io.BytesIO(data),ext,size)
+                    if ext==".fbx":
+                        info["maps"]=[dict(name=n,role=purpose(n),external=True) for n in info["imageNames"]]
+                    return self.json(info)
+                action = lib.import_file if url.path == "/api/import" else lib.import_folder
+                uid = action(args.get("category", [""])[0], name, data)
+                return self.json({"id": uid}, 201)
+        elif url.path in STATIC:
+            filename, kind = STATIC[url.path]
+            return self.file(HERE / filename, kind)
+        elif url.path == "/api/identity":
+            return self.json(dict(root=srv.identity,version=2))
+        elif url.path=="/api/usage":
+            view = hub.view(key,scope)
+            if not view.catalog:
+                raise ReadOnly("Open a local project to see references.")
+            index=view.changes.index
+            report=index.report
+            pending=index.pending or not report or report.get("revision")!=view.catalog.revision and bool(report.get("time"))
+            tag='"'+scope+'-'+str(report.get("serial",0))+'-'+str(int(pending))+'"'
+            if not self.cached(tag):
+                self.json(dict(report,pending=pending),tag=tag)
+            return
+        elif url.path == "/api/library":
+            srv.last_seen = time.monotonic()
+            if key=="local" and key not in hub.views:
+                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True,root=str(srv.root)))
+            view = hub.view(key)
+            snapshot = view.snapshot("refresh" in args)
+            tabs=hub.tabs()
+            signature=hashlib.sha256(json.dumps([tabs,snapshot["project"]]).encode()).hexdigest()[:16]
+            tag = '"'+view.scope+'-'+snapshot["revision"]+'-'+signature+'"'
+            if not self.cached(tag):
+                self.json(dict(snapshot, token=srv.token, tabs=tabs), tag=tag if view.catalog else None)
+            return
+        elif url.path == "/api/details":
+            view=hub.view(key,scope)
+            uid=args["id"][0]
+            if not view.remote:
+                raise ValueError("Choose a GitHub tab.")
+            view.remote.check(uid,args["v"][0])
+            return self.json(view.remote.items[uid])
+        elif url.path.startswith(("/media/", "/thumb/")):
+            _,kind,tab,media_scope,uid=url.path.split("/")
+            view=hub.view(tab,media_scope)
+            if view.remote:
+                data,fmt=view.remote.media(uid,args.get("v",[""])[0],kind=="thumb")
+                return self.binary(data,TYPES[fmt])
+            path, row = view.catalog.resolve(uid)
+            etag = '"' + row["version"] + '"'
+            if self.cached(etag):
+                return
+            if row["format"]=="SVG":
+                if row.get("error"):
+                    raise ValueError(row["error"])
+                data=path.read_bytes()
+                inspect_file(io.BytesIO(data),".svg",len(data))
+                return self.binary(data,TYPES["SVG"],tag=etag)
+            if url.path.startswith("/thumb/"):
+                return self.binary(srv.thumbs(path, row["version"]), "image/webp", tag=etag)
+            return self.file(path, TYPES[row["format"]], etag)
+        self.json({"error": "Item not found."}, 404)
+
+    def do_GET(self):
+        try:
+            self.route()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        except (KeyError, FileNotFoundError):
+            self.json({"error": "The file moved. Refresh the library."}, 404)
+        except FileExistsError as exc:
+            self.json({"error": str(exc) if exc.errno is None else "That name already exists."}, 409)
+        except (TypeError,AttributeError,IndexError):
+            self.json({"error":"Invalid library metadata. Refresh the repository or check the selected files."},400)
+        except ReadOnly as exc:
+            self.json({"error": str(exc)}, 403)
+        except ValueError as exc:
+            self.json({"error": str(exc)}, 400)
+        except OSError:
+            self.json({"error": "Cannot read or write that location. Check the file and folder permissions."}, 422)
+
+    do_POST = do_GET
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    default = Path(sys.executable).resolve().parent if FROZEN else HERE.parents[1]
+    if FROZEN and default.name=="Studio" and default.parent.name=="assets":
+        default=default.parent.parent
+    parser.add_argument("--root", type=Path, default=default)
+    parser.add_argument("--profile",type=Path)
+    parser.add_argument("--port",type=int)
+    parser.add_argument("--capture", type=Path, help="Capture the offscreen Windows window and exit.")
+    parser.add_argument("--no-open", action="store_true", help="Run only the development HTTP server.")
+    parser.add_argument("--idle-seconds", type=int, help="Stop the development server when idle.")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    port = args.port if args.port is not None else (8766 if args.no_open else 0)
+    with LocalServer(root, port, profile=args.profile) as server:
+        if sys.stdout:
+            print("Art Library running at " + server.url, flush=True)
+        if not args.no_open:
+            desktop = (HERE if FROZEN else HERE.parents[1]/".art-cache"/"gallery")/"desktop"
+            profile = server.libraries.profile.parent/"WebView"
+            command = [str(desktop/"ArtLibraryWindow.exe"),server.url,str(profile.resolve())]
+            if args.capture:
+                command.append(str(args.capture.resolve()))
+            thread = threading.Thread(target=server.serve_forever,daemon=True)
+            thread.start()
+            try:
+                return subprocess.run(command,creationflags=subprocess.CREATE_NO_WINDOW).returncode
+            finally:
+                server.shutdown()
+                thread.join()
+        if args.idle_seconds and args.idle_seconds > 0:
+            server.timeout = min(10, args.idle_seconds)
+            while time.monotonic() - server.last_seen < args.idle_seconds:
+                server.handle_request()
+        else:
+            server.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

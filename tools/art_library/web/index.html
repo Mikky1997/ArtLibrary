@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Art Library</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1><span class="brand"><i data-icon="Layers"></i></span>Art Library</h1>
+    <div class="switch" id="creators" role="group" aria-label="Choose library"></div>
+    <label class="search">
+      <i data-icon="Search"></i>
+      <input type="search" id="search" placeholder="Search library" aria-label="Search library" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <button id="refresh" class="icon" aria-label="Refresh library" title="Refresh library"><i data-icon="RefreshCw"></i></button>
+    <button class="icon" id="connections" aria-label="Library settings" title="Library settings" disabled></button>
+    <button class="secondary" id="scan" hidden><i data-icon="FileSearch"></i>Where Used</button>
+    <button class="primary" id="import"><i data-icon="Plus"></i>Import</button>
+  </header>
+  <main>
+    <aside class="folders">
+      <div class="heading">
+        <h2>Folders</h2>
+        <button id="newFolder" class="icon" aria-label="New folder" title="New folder"><i data-icon="FolderPlus"></i></button>
+      </div>
+      <div id="source" hidden></div>
+      <nav aria-label="Library folders"></nav>
+    </aside>
+    <section class="library" aria-label="Library">
+      <div id="activeRepo" hidden></div>
+      <div class="heading">
+        <button id="drawer" class="icon" aria-label="Show folders"><i data-icon="PanelLeft"></i></button>
+        <h2 id="crumbs"></h2>
+        <div class="switch" id="layout" role="group" aria-label="Display">
+          <button aria-label="Grid view" title="Grid view" class="icon" data-layout="grid"><i data-icon="LayoutGrid"></i></button>
+          <button aria-label="List view" title="List view" class="icon" data-layout="list"><i data-icon="List"></i></button>
+        </div>
+      </div>
+      <div id="results"><div id="gallery" class="grid"></div><div class="empty" hidden></div></div>
+      <div id="dropHint"><i data-icon="Upload"></i><span>Drop models or artwork here</span></div>
+    </section>
+    <section class="inspector" aria-label="Preview" id="inspector">
+      <div id="stage">
+        <div class="viewer">
+          <canvas id="model" aria-label="Model preview. Drag to orbit and scroll to zoom."></canvas>
+          <img alt="" id="art" draggable="false" hidden>
+          <div class="empty" id="placeholder">Loading library…</div>
+          <div class="viewActions">
+            <button class="icon" id="reset" title="Reset view" aria-label="Reset view"><i data-icon="RotateCcw"></i></button>
+            <button class="icon" id="expand" title="Expand preview" aria-label="Expand preview"><i data-icon="Maximize2"></i></button>
+          </div>
+          <div id="transport" hidden></div>
+          <div id="player" hidden></div>
+          <div id="zoom">
+            <button class="icon" id="less" aria-label="Zoom out"><i data-icon="Minus"></i></button>
+            <button id="fit" aria-label="Fit to view">Fit</button>
+            <button class="icon" id="more" aria-label="Zoom in"><i data-icon="Plus"></i></button>
+          </div>
+        </div>
+        <div class="heading" id="expandedHeading">
+          <button id="back" aria-label="Back to folder"><i data-icon="ArrowLeft"></i>Back</button>
+          <strong></strong>
+          <span class="muted">Esc</span>
+        </div>
+      </div>
+      <div id="details"></div>
+    </section>
+  </main>
+  <dialog id="folderDialog">
+    <form id="folderForm">
+      <h2>New folder</h2>
+      <label>Folder name<input id="folderName" name="name" required maxlength="100" placeholder="Pets" autocomplete="off"></label>
+      <label>Inside<select id="folderParent"></select></label>
+      <p class="error" role="alert"></p>
+      <footer><button type="button" class="secondary" data-cancel>Cancel</button><button class="primary">Create folder</button></footer>
+    </form>
+  </dialog>
+  <dialog id="importDialog">
+    <form id="importForm">
+      <h2>Import files</h2>
+      <label>Folder<select id="target"></select></label>
+      <p id="destination" class="muted"></p>
+      <label class="pick"><i data-icon="Upload"></i><span>Select files</span>
+        <input id="files" type="file" accept=".glb,.fbx,.png,.jpeg,.jpg,.webp,.svg,.wav,.ogg,.flac,.mp3,.m4a,.mp4,.webm" multiple>
+      </label>
+      <label class="pick"><i data-icon="FolderOpen"></i><span>Select a folder</span>
+        <input id="directory" type="file" webkitdirectory multiple>
+      </label>
+      <p id="fileList"></p>
+      <p id="formats" class="muted">Models, images, audio and video · Up to 256 MB per import</p>
+      <section id="edits" hidden>
+        <canvas id="editModel" aria-label="Material preview"></canvas>
+        <div class="switch" role="group" aria-label="Import material">
+          <button type="button" data-mode="original">Original</button>
+          <button type="button" data-mode="color">Color only</button>
+          <button type="button" data-mode="none">No textures</button>
+        </div>
+        <p id="editStatus" role="status"></p>
+        <p class="muted">Edits may change transparency or animation. Check the GLB in Godot. Your download stays intact.</p>
+      </section>
+      <p class="error" role="alert"></p>
+      <footer><button class="secondary" type="button" data-cancel>Cancel</button><button class="primary" id="confirmImport">Import</button></footer>
+    </form>
+  </dialog>
+  <dialog id="full"></dialog>
+  <dialog id="actionDialog"></dialog>
+  <aside id="undoBar" role="status" hidden></aside>
+  <output id="notice" hidden></output>
+</body>
+</html>
