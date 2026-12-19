@@ -4,7 +4,6 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $cache = Join-Path $root '.art-cache\gallery'
 $output = if ($OutputDirectory) { [System.IO.Path]::GetFullPath($OutputDirectory) }
-          elseif (Test-Path -LiteralPath (Join-Path $root 'project.godot')) { Join-Path $root 'assets\Studio' }
           else { Join-Path $cache 'release' }
 $python = Join-Path $cache 'venv\Scripts\python.exe'
 

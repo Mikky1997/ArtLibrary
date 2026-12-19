@@ -268,7 +268,7 @@ def load_socket(files,base):
 def main():
     OUT.mkdir(exist_ok=True,parents=True)
     api=Fixture()
-    base=ROOT/"assets/Studio/Mikky/Characters/Approved/elf/socket"
+    base=ROOT/"assets/Characters/Approved/elf/socket"
     files=api.files[URLS[0]]
     files.update({"assets/Moving.glb":animated(),"assets/Moving.thumb.png":image()})
     if not base.exists():

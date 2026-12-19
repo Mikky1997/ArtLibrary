@@ -15,7 +15,7 @@ def package(exe, output):
     dest=output/"Art Library.zip"
     with zipfile.ZipFile(dest,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=1) as package:
         package.write(exe,"Art Library/Open Studio.exe")
-        package.write(ROOT/("assets/Studio/AGENTS.md" if GAME else "AGENTS.md"),"Art Library/AGENTS.md")
+        package.write(ROOT/("tools/art_library/AGENTS.md" if GAME else "AGENTS.md"),"Art Library/AGENTS.md")
         instructions=(ROOT/"tools/art_library/START.md").read_text(encoding="utf-8")
         package.writestr("Art Library/START HERE.md",instructions)
     with zipfile.ZipFile(dest) as archive:
@@ -26,7 +26,7 @@ def package(exe, output):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--exe",type=Path,default=(ROOT/"assets/Studio" if GAME else RELEASE)/"Open Studio.exe")
+    parser.add_argument("--exe",type=Path,default=RELEASE/"Open Studio.exe")
     parser.add_argument("--output",type=Path,default=RELEASE)
     args=parser.parse_args()
     print(package(args.exe,args.output))

@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(prefix="art-library-scan-sample-",dir=base) as 
     scenes.mkdir()
     png=image()
     def filename(i):
-        return f'assets/Studio/Mikky/UI/Approved/Sheet{i//100:03d}/icon{i:05d}.png'
+        return f'assets/UI/Approved/Sheet{i//100:03d}/icon{i:05d}.png'
     def scene(i,extra=False):
         keys=list(range(i*20,i*20+20))
         if i:keys.append(0)

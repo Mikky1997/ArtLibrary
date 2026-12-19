@@ -51,7 +51,7 @@ def run(temp,game,browser):
             page.get_by_label("Local folder",exact=True).fill(str(temp))
             button("Open folder").click()
             expect(page.locator("#actionDialog")).to_be_hidden()
-            assert not (temp/"assets/Studio").exists()
+            assert not list((temp/"assets").iterdir())
         page.locator(".libraryTab.local[aria-pressed=true]").wait_for()
         folder=temp/"assets/Pets"
         folder.mkdir()

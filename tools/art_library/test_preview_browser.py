@@ -27,7 +27,7 @@ def check(temp, runner, api):
     root=temp/"MyARPG"
     assets=root/"assets"
     roster=assets/"Characters"
-    source=ROOT/"assets/Studio/Mikky/Characters/Approved/elf"
+    source=ROOT/"assets/Characters/Approved/elf"
     if source.is_dir():
         shutil.copytree(source,roster,ignore=shutil.ignore_patterns('*.import'))
     else:

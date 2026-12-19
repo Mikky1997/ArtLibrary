@@ -134,7 +134,7 @@ def main():
         root=temp/"Library"
         assets=root/"assets"
         assets.mkdir(parents=True)
-        source=ROOT/"assets/Studio/Mikky/Characters/Approved/elf"
+        source=ROOT/"assets/Characters/Approved/elf"
         if source.exists():
             shutil.copytree(source,assets/"Characters",ignore=shutil.ignore_patterns("*.import"))
         (assets/"assembly.glb").write_bytes(assembly())

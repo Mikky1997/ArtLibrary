@@ -60,10 +60,10 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(self.library.snapshot(True)["items"], [])
 
     def test_windows_case_and_peer_isolation(self):
-        self.put("Studio/Mikky/characters/approved/Fox.PNG", image())
+        self.put("Samples/One/characters/approved/Fox.PNG", image())
         self.put("source/art_direction/bego/Not Approved/peer.png", image())
-        self.put("Studio/Bego/Characters/Approved/secret.png", image())
-        view = Catalog(self.root,self.root/"assets/Studio/Mikky").snapshot(True)
+        self.put("Samples/Two/Characters/Approved/secret.png", image())
+        view = Catalog(self.root,self.root/"assets/Samples/One").snapshot(True)
         row, = view["items"]
         self.assertEqual((row["name"],row["category"],row["status"]), ("Fox","characters/approved","Approved"))
         self.assertEqual(sum(f.casefold()=="characters" for f in view["folders"]), 1)
@@ -72,7 +72,7 @@ class GalleryTests(unittest.TestCase):
         self.put("characters/practice/legacy.glb", model())
         self.put("source/nevermore/outside.glb", model())
         for sub in ["Not Approved/Original", "Approved/house"]:
-            rel = "Studio/Mikky/Characters/" + sub + "/head-steward.glb"
+            rel = "Characters/" + sub + "/head-steward.glb"
             self.put(rel, model())
             self.put(rel+".studio.json",json.dumps({"references":["steward-views/"+v+".png"
                 for v in ("front","left","right","back")]}).encode())

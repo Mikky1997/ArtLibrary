@@ -21,11 +21,11 @@ class Workflow(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         (self.root/"project.godot").touch()
-        self.draft = "Studio/Mikky/Pets/Not Approved"
+        self.draft = "Pets/Not Approved"
         (self.root/"assets"/self.draft).mkdir(parents=True)
         self.lib = Catalog(self.root)
         self.changes = Changes(self.lib)
-        self.folder = self.lib.assets/"Studio/Mikky/Pets/Approved"
+        self.folder = self.lib.assets/"Pets/Approved"
         self.fox = self.lib.import_file(self.draft,"Fox.glb",model())
         self.apply(self.fox,"approve")
 
@@ -93,7 +93,7 @@ class Workflow(unittest.TestCase):
     def test_missing_and_dynamic(self):
         script = self.root/"pets.gd"
         self.scene("a.tscn","pets.gd")
-        script.write_text('const F = "res://assets/Studio/Mikky/Pets/Approved/"\n'
+        script.write_text('const F = "res://assets/Pets/Approved/"\n'
                           'const CHOICES := ["Fox",""]\nvar x = load(F+CHOICES[i]+".glb")\n')
         with self.assertRaisesRegex(Locked,"In use"):
             self.apply(self.fox,"delete")
@@ -106,10 +106,10 @@ class Workflow(unittest.TestCase):
 
     def test_reopen_restore_uid_and_rebuild(self):
         from usage import scan
-        bear=self.lib.import_file("Studio/Mikky/Pets/Approved","Bar.glb",model())
+        bear=self.lib.import_file("Pets/Approved","Bar.glb",model())
         self.scene("level.tscn","shared.tres")
         shared=self.root/"shared.tres"
-        shared.write_text('[gd_resource]\n[ext_resource path="res://assets/Studio/Mikky/Pets/Approved/Fox.glb"]')
+        shared.write_text('[gd_resource]\n[ext_resource path="res://assets/Pets/Approved/Fox.glb"]')
         self.assertIn(self.fox,self.changes.check()["uses"])
         original=shared.stat()
         shared.write_text(shared.read_text().replace("Fox","Bar"))
@@ -122,7 +122,7 @@ class Workflow(unittest.TestCase):
         # A shared scene can acquire another reference solely by UID.
         side=self.folder/"Fox.glb.import"
         side.write_text('uid="uid://bear"')
-        shared.write_text('[gd_resource]\n[ext_resource path="res://assets/Studio/Mikky/Pets/Approved/Bar.glb" uid="uid://bear"]')
+        shared.write_text('[gd_resource]\n[ext_resource path="res://assets/Pets/Approved/Bar.glb" uid="uid://bear"]')
         self.assertEqual(set(self.changes.check()["uses"]),{bear,self.fox})
         side.unlink()
         self.changes.index.path.write_bytes(b"damaged index")
@@ -149,7 +149,7 @@ class Workflow(unittest.TestCase):
             self.assertEqual(paint.read_bytes(),image())
 
     def test_windows_path_capitalization(self):
-        self.scene("level.tscn","assets/Studio/Mikky/Pets/Approved/FOX.glb")
+        self.scene("level.tscn","assets/Pets/Approved/FOX.glb")
         with self.assertRaisesRegex(Locked,"In use"):
             self.apply(self.fox,"delete")
 
@@ -186,7 +186,7 @@ class Workflow(unittest.TestCase):
         self.assertTrue((self.folder/"Fox 2.glb").exists())
         third = self.lib.import_file(self.draft,"Fox.glb",model())
         conflict = self.apply(third,"approve")["conflict"]
-        self.scene("a.tscn","assets/Studio/Mikky/Pets/Approved/Fox.glb")
+        self.scene("a.tscn","assets/Pets/Approved/Fox.glb")
         with self.assertRaises(Locked):
             self.apply(third,"approve",previous=conflict["version"],choice="replace")
         (self.root/"a.tscn").unlink()
