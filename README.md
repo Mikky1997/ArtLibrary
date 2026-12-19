@@ -1,8 +1,53 @@
 # Art Library
 
-A local browser app for Windows. Open folders and GitHub repositories as tabs, rename or rearrange them, and copy artwork with its dependencies to a writable destination. Open a local folder, preview a model and its individual meshes, inspect textures, play embedded animations, or browse images, sound and recorded effects. Godot projects also get a background index of saved references.
+**Find the right game asset before you open your engine.** Browse your folders as a gallery, turn a model around, play its animations, and see which Godot scenes would break if you moved it.
 
-**[Using the app](tools/art_library/START.md)** · [Development notes](AGENTS.md)
+**[Download for Windows x64](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip)**  ·  [Try the six demo robots](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip)  ·  [User guide](tools/art_library/START.md)  ·  [Release notes](https://github.com/Mikky1997/ArtLibrary/releases/latest)
+
+![Six robot companions in their original folder, with a live 3D preview, animation controls and scene counts for Comet](docs/screenshots/gallery.png)
+
+## Open your first folder
+
+1. Extract the Windows ZIP anywhere convenient, such as `C:\Tools\Art Library`. Keep it outside your game project.
+2. Double-click **Open Studio.exe**. The app runs on your PC and opens in your browser.
+3. Choose **Open local folder** and select an art folder or project. Art Library detects `assets` or `Assets`. Clear the checkbox to browse the selected folder itself.
+
+Local browsing works offline without an account, game engine, Python or Node.js. Use a modern browser with WebGL 2 for 3D. The Windows build is unsigned. Run the launcher again after restarting your PC or after the local service shuts down.
+
+**Want to try it first?** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip) separately. Open the **Starport** folder, select **Companions → Comet**, then play **Hover**. The demo includes six animated GLBs and three sample Godot scenes.
+
+## Look inside a model
+
+Does the helmet come off? Expand a GLB or FBX, open **Parts → Groups**, and select the helmet. Comet has 45 parts, including 12 in the helmet alone. Search for a mesh or use the arrow keys to step through the results. The original file stays intact.
+
+| Explore the seven groups | Inspect the helmet |
+| --- | --- |
+| [![Comet and seven groups of parts](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![The isolated helmet and its twelve meshes](docs/screenshots/helmet.png)](docs/screenshots/helmet.png) |
+
+The viewer uses the objects and groups in the file. A merged mesh stays together.
+
+## Keep the folders you already use
+
+- **Find a version.** Compare thumbnails, check triangle counts and materials, inspect textures, or play embedded animation clips. Browse concept art, listen to sound effects and music, and watch recorded effect previews in the same gallery.
+- **Work across projects.** Open another folder with **+ Add library**. Drop files into a folder, or use **Copy to library** to bring a model and its required textures into a different project. File changes affect the real folder. Moving a file to Trash offers Undo.
+- **Browse a teammate’s work.** Add a GitHub repository you can access and choose the folder to display. Open a model to download its preview into memory without cloning the entire project. Copy only what you want to keep.
+
+GitHub tabs use Git for Windows with Git Credential Manager for sign-in. The folder selection filters the view. GitHub permissions apply to the whole repository. Art Library leaves commits and pushes to you. See the [GitHub guide](tools/art_library/START.md#add-github-only-if-you-want-it) for shared thumbnails, file limits and Git LFS.
+
+## Check before you move a Godot asset
+
+Click **In Game · 3** on Comet to see the three scenes that use it. Expand a scene to trace the reference. Art Library blocks moves and deletions of referenced assets inside the app and updates the index as you save.
+
+![Where Used shows the exact reference in Hangar and links to Launch Pad and Workshop](docs/screenshots/usage.png)
+
+The check covers saved references. Unsaved work and some paths built at runtime can escape detection. Changes made in File Explorer bypass the checks.
+
+---
+
+<details>
+<summary><strong>Build from source and run the tests</strong></summary>
+
+[Development notes](AGENTS.md)
 
 ## Build a portable copy
 
@@ -38,3 +83,5 @@ uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 
 ```
 
 The packaged release check also launches the Windows window offscreen and verifies shutdown. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
+
+</details>
