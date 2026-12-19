@@ -1,12 +1,26 @@
 # Art Library
 
-**Find the right game asset before you open your engine.** Browse your folders as a gallery, turn a model around, play its animations, and see which Godot scenes would break if you moved it.
+**Keep multiple local projects and GitHub repositories open in tabs.** Browse a teammate’s 3D models alongside your own game, play an animation and copy the model you want with its textures. You can preview individual assets without cloning the repository.
 
 **[Download for Windows x64](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip)**  ·  [Try the six demo robots](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip)  ·  [User guide](tools/art_library/START.md)  ·  [Release notes](https://github.com/Mikky1997/ArtLibrary/releases/latest)
 
-![Six robot companions in their original folder, with a live 3D preview, animation controls and scene counts for Comet](docs/screenshots/gallery.png)
+![Art Library with two local project tabs, two GitHub tabs and an interactive preview of Comet](docs/screenshots/gallery.png)
 
-## Open your first folder
+## Switch between projects with one click
+
+![Starport and Orbit are local. CrewArt and Props are on GitHub. The lock shows CrewArt is read-only.](docs/screenshots/tabs.png)
+
+In this demo, **Starport** and **Orbit** are local projects. **CrewArt** and **Props** are example GitHub repositories. The lock on **CrewArt** means you can preview and copy its art while the originals stay read-only.
+
+1. Select **+ Add library** for each project. Choose **Open local folder** or **Add GitHub repository**. Mix both kinds in the same window.
+2. Switch to a teammate’s tab and click a model to load its interactive preview on demand.
+3. Choose **Copy to library**, pick a writable destination such as **Orbit**, and select a folder. You now have an independent copy.
+
+![Add library offers Open local folder and Add GitHub repository](docs/screenshots/add-library.png)
+
+Drag tabs to reorder them. Use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing one leaves the files in place.
+
+## Get started on Windows
 
 1. Extract the Windows ZIP anywhere convenient, such as `C:\Tools\Art Library`. Keep it outside your game project.
 2. Double-click **Open Studio.exe**. The app runs on your PC and opens in your browser.
@@ -29,8 +43,8 @@ The viewer uses the objects and groups in the file. A merged mesh stays together
 ## Keep the folders you already use
 
 - **Find a version.** Compare thumbnails, check triangle counts and materials, inspect textures, or play embedded animation clips. Browse concept art, listen to sound effects and music, and watch recorded effect previews in the same gallery.
-- **Work across projects.** Open another folder with **+ Add library**. Drop files into a folder, or use **Copy to library** to bring a model and its required textures into a different project. File changes affect the real folder. Moving a file to Trash offers Undo.
-- **Browse a teammate’s work.** Add a GitHub repository you can access and choose the folder to display. Open a model to download its preview into memory without cloning the entire project. Copy only what you want to keep.
+- **Organize your artwork.** Drop files into a folder or create one in File Explorer. The gallery follows changes on disk. Moving a file to Trash in the app offers Undo.
+- **Choose what to display.** Open a repository you can access and point the gallery at its art folder. A teammate can share thumbnails so you can browse before opening a model.
 
 GitHub tabs use Git for Windows with Git Credential Manager for sign-in. The folder selection filters the view. GitHub permissions apply to the whole repository. Art Library leaves commits and pushes to you. See the [GitHub guide](tools/art_library/START.md#add-github-only-if-you-want-it) for shared thumbnails, file limits and Git LFS.
 
