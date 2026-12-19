@@ -1,0 +1,136 @@
+"""Exercise an in-place Windows update with a disposable older launcher and a local ZIP."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+from urllib.request import urlopen
+import zipfile
+
+from playwright.sync_api import expect, sync_playwright
+from test_gallery import ROOT, EDGE, OUT
+from updates import VERSION, LAUNCHER
+
+
+# This entry point is compiled only in a temporary folder. Neither the test launcher
+# nor its simulated release service goes into the production ZIP.
+FIXTURE = """
+import json, sys, hashlib
+from pathlib import Path
+import server, updates
+updates.VERSION="0.0.1"
+def fixture(url, limit, timeout):
+    base=Path(sys.executable).parent
+    if (base/"offline").exists():
+        raise OSError("Offline")
+    if url==updates.LATEST:
+        return (base/"release.json").read_bytes()
+    if (base/"corrupt").exists():
+        return b"broken"
+    return (base/"release.zip").read_bytes()
+updates.fetch=fixture
+sys.exit(server.main())
+"""
+
+
+def exercise(temp, package):
+    cache=ROOT/".art-cache/gallery"
+    source=ROOT/"tools/art_library"
+    entry=temp/"fixture.py"
+    entry.write_text(FIXTURE)
+    subprocess.run([cache/"venv/Scripts/python.exe","-m","PyInstaller","--windowed","--onefile",
+                    "--name","Open Studio","--paths",source,"--log-level","WARN",
+                    "--add-data",str(source/"dist")+";dist","--add-data",str(source/"web")+";web",
+                    "--distpath",temp,entry],cwd=temp,check=True)
+    exe=temp/"Open Studio.exe"
+    original=exe.read_bytes()
+    data=package.read_bytes()
+    (temp/"release.zip").write_bytes(data)
+    from updates import ASSET, Release
+    item=Release(VERSION,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
+    asset=dict(name=ASSET,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
+    (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[asset])))
+    profile=temp/"settings"
+    profile.mkdir()
+    art=temp/"My Art"
+    art.mkdir()
+    tabs=dict(tabs={"local":{"path":str(art),"alias":"My characters"}},lastLocal="local")
+    (profile/"tabs.json").write_text(json.dumps(tabs))
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+        port=sock.getsockname()[1]
+    url=f"http://127.0.0.1:{port}"
+    (temp/"offline").touch()
+    process=subprocess.Popen([exe,"--no-open","--profile",profile,"--port",str(port),"--idle-seconds","8"],
+                             cwd=temp,creationflags=subprocess.CREATE_NO_WINDOW)
+    try:
+        for _ in range(120):
+            try:
+                with urlopen(url+"/api/version",timeout=1) as response:
+                    assert json.load(response)["version"]=="0.0.1"
+                break
+            except OSError:
+                time.sleep(.15)
+        with sync_playwright() as runner:
+            browser=runner.chromium.launch(executable_path=str(EDGE),headless=True)
+            page=browser.new_page()
+            page.set_default_timeout(10000)
+            page.goto(url)
+            dialog=page.locator("#updateDialog")
+            manual=page.locator("#appVersion")
+            expect(page.locator(".libraryTab")).to_have_text("My characters")
+            expect(manual).to_be_enabled()
+            expect(dialog).to_be_hidden()
+            manual.click()
+            expect(dialog).to_contain_text("Could not check")
+            page.locator("#keepVersion").click()
+            (temp/"offline").unlink()
+            page.reload()
+            expect(dialog).to_contain_text(VERSION)
+            OUT.mkdir(exist_ok=True,parents=True)
+            page.screenshot(path=OUT/"update-prompt.png")
+            page.get_by_role("button",name="Keep this version").click()
+            expect(dialog).to_be_hidden()
+            page.reload()
+            expect(manual).to_be_enabled()
+            expect(dialog).to_be_hidden()
+            manual.click()
+            expect(dialog).to_contain_text(VERSION)
+            # The genuine replacement must start offline too.
+            page.locator("#autoUpdate").uncheck()
+            expect(page.locator("#installUpdate")).to_be_enabled()
+            assert (profile/"startup-updates-off").exists()
+            (temp/"corrupt").touch()
+            page.get_by_role("button",name="Update now").click()
+            expect(dialog).to_contain_text("failed verification")
+            assert exe.read_bytes()==original
+            (temp/"corrupt").unlink()
+            page.get_by_role("button",name="Retry").click()
+            expect(manual).to_have_attribute("title","Art Library "+VERSION+" · Check for updates",timeout=70000)
+            expect(page.locator(".libraryTab")).to_have_text("My characters")
+            expect(dialog).to_be_hidden()
+            browser.close()
+        with zipfile.ZipFile(package) as z:
+            assert exe.read_bytes()==z.read(LAUNCHER)
+        assert next(temp.glob(".art-library-update-*/*.previous")).read_bytes()==original
+        assert json.loads((profile/"tabs.json").read_text())==tabs
+        assert not list(art.iterdir())
+        print("Passed offline startup, prompt, skip, manual check, opt-out, corrupt download, retry, executable replacement, restart and saved tabs.")
+    finally:
+        process.wait(timeout=35)
+        for _ in range(100):
+            with socket.socket() as sock:
+                sock.settimeout(.2)
+                if sock.connect_ex(("127.0.0.1",port))!=0:
+                    break
+            time.sleep(.15)
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("zip",type=Path)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        exercise(Path(temp),parser.parse_args().zip.resolve())

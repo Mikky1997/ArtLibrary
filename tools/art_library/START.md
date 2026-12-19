@@ -2,6 +2,16 @@
 
 Extract the ZIP to a folder outside your game, such as `C:\Tools\Art Library`. Double-click **Open Studio.exe**. It starts a local service and opens your browser, usually at [Art Library](http://127.0.0.1:8767/). The service stops after 30 minutes without requests. After a restart or a long break, run the launcher again.
 
+## Update Art Library
+
+The Windows launcher checks this app's public GitHub release when the gallery opens. The gallery works offline. No account is needed for this check. Your art folders and repository list stay on this PC.
+
+- **Update now** downloads the Windows ZIP, checks it against the SHA-256 digest published by GitHub and tests the new launcher before replacing the current executable. Finish file operations first. The browser reconnects automatically. Reopen the optional desktop window after updating.
+- **Keep this version** skips that release. A newer release will prompt again. Press Escape to dismiss the prompt just for now.
+- Click **Art Library** at the top left to check again or change **Check for updates on startup**. The launcher also accepts `--no-updates` for a single offline session.
+
+Your saved tabs follow the installation folder. Keep the launcher in place. The previous executable is retained in a folder beginning with `.art-library-update-` beside the launcher.
+
 ## Open your first tab
 
 - **Open local folder** works offline. Choose a game project or any art folder. The app finds `assets` or `Assets` inside a project. Clear the checkbox to use the selected folder itself.

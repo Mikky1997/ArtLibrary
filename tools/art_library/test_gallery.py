@@ -39,7 +39,7 @@ def launch(temp):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     url = f"http://127.0.0.1:{port}"
-    process = subprocess.Popen([temp / APP, "--root", temp, "--profile", temp/"profile", "--no-open", "--port", str(port), "--idle-seconds", "10"],
+    process = subprocess.Popen([temp / APP, "--root", temp, "--profile", temp/"profile", "--no-open", "--no-updates", "--port", str(port), "--idle-seconds", "10"],
                                cwd=temp, creationflags=subprocess.CREATE_NO_WINDOW)
     for _ in range(120):
         if process.poll() is not None:

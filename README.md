@@ -36,6 +36,8 @@ Art Library follows changes on disk. Drop new artwork into an existing folder an
 
 Use **+ Add library** to open more projects. Drag tabs to reorder them or use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing a tab leaves its files in place.
 
+Starting with version 1.0.2, the Windows launcher offers **Update now** or **Keep this version** when a new stable release is available. Click **Art Library** in the top left to check manually or disable startup checks. For older versions, replace the launcher in the same folder once to keep your saved tabs.
+
 <p align="center">
   <img src="docs/screenshots/add-library.png" alt="Add library offers Open local folder and Add GitHub repository" width="440">
 </p>
@@ -148,8 +150,13 @@ After building and packaging, run these checks with Microsoft Edge installed. Th
 node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/Art Library.zip"
 ```
 
-The packaged release check also launches the Windows window offscreen and verifies shutdown. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
+The packaged release check also launches the Windows window offscreen and verifies shutdown. The updater test builds a disposable older launcher and upgrades it using your locally built ZIP. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
+
+### Publishing updates
+
+Set `VERSION` in `tools/art_library/updates.py` before building. Publish the tested ZIP as `ArtLibrary-Windows-x64.zip` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH` matching the executable. The updater checks the public latest release for this repository. It verifies the ZIP against the digest from GitHub and installs only `Art Library/Open Studio.exe`. This trusts the project's GitHub release permissions. The ZIP digest does not provide independent publisher signing.
 
 </details>

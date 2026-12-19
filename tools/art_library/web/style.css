@@ -32,6 +32,19 @@ h3 {font-size:clamp(21px,1.4vw,27px);line-height:1.22;overflow-wrap:anywhere}
 .bar {min-width:0;min-height:var(--top);gap:14px;padding:12px var(--pad);border-bottom:1px solid var(--line);background:#1d1d1d}
 .brand {display:grid;place-items:center;width:32px;height:32px;background:#f2f2f2;border-radius:9px;color:#191919}
 .brand svg {width:21px;height:21px;stroke-width:2}
+#appVersion {padding:0;gap:10px;font:inherit;letter-spacing:inherit}
+#appVersion:disabled {opacity:1;cursor:default}
+#appVersion:hover {background:none}
+#appVersion:enabled:hover {color:var(--tint)}
+#updateDialog {width:min(430px,94vw)}
+#updateDialog .updateTitle,#updateDialog label {display:flex;align-items:center;gap:12px}
+#updateDialog .brand {height:42px;width:42px;flex-shrink:0}
+#updateVersion {font-size:13px;margin-top:2px}
+#updateStatus {margin:20px 0;line-height:1.55}
+#updateDialog label {color:#ccc;font-size:13px;gap:8px}
+#autoUpdate {width:16px;height:16px;margin:0;accent-color:var(--blue)}
+#updateDialog footer {margin-top:22px;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:400px){#updateDialog footer button {flex:1 1 100%}}
 .switch {border-radius:11px;padding:3px;border:1px solid var(--line);background:#151515;gap:2px}
 #creators {margin-left:clamp(0px,2vw,48px)}
 .switch button {color:#bdbdbd;min-height:31px;padding:5px 18px;border-radius:7px}

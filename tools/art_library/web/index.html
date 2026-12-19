@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="bar">
-    <h1><span class="brand"><i data-icon="Layers"></i></span>Art Library</h1>
+    <h1><button id="appVersion" aria-label="Check for updates" title="Check for updates" disabled><span class="brand"><i data-icon="Layers"></i></span>Art Library</button></h1>
     <div class="switch" id="creators" role="group" aria-label="Choose library"></div>
     <label class="search">
       <i data-icon="Search"></i>
@@ -138,6 +138,17 @@
   </dialog>
   <dialog id="full"></dialog>
   <dialog id="actionDialog"></dialog>
+  <dialog id="updateDialog" aria-labelledby="updateHeading">
+    <div class="updateTitle"><span class="brand"><i data-icon="Layers"></i></span>
+      <div><h2 id="updateHeading">Art Library</h2><p class="muted" id="updateVersion"></p></div>
+    </div>
+    <p id="updateStatus" role="status"></p>
+    <label><input id="autoUpdate" type="checkbox">Check for updates on startup</label>
+    <footer>
+      <button class="secondary" id="keepVersion">Close</button>
+      <button class="primary" id="installUpdate" hidden>Update now</button>
+    </footer>
+  </dialog>
   <aside id="undoBar" role="status" hidden></aside>
   <output id="notice" hidden></output>
 </body>

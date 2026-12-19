@@ -9,6 +9,7 @@ import {previews,transfer,mediaPath as url} from './downloads.js';
 import {sharing,fillFolders,getLibrary} from './share.js';
 import {importEditor} from './edit.js';
 import {fileActions} from './actions.js';
+import {startupUpdates} from './updates.js';
 
 const $ = selector => document.querySelector(selector);
 const icons = {ArrowLeft, ChevronRight, FileSearch, FolderOpen, FolderPlus, Layers, LayoutGrid, List, Maximize2, Minus,
@@ -703,6 +704,7 @@ async function start() {
   try {
     const data=await getLibrary('');
     render(data,true);draw();
+    startupUpdates($,post,toast);
     if(!data.empty)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
   } catch(err) {
     placeholder.textContent=err.message;

@@ -26,6 +26,7 @@ FROZEN = getattr(sys, "frozen", False)
 from sharing import copy_local
 import previews
 import transfers
+import updates
 from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
 from bundles import purpose
 from libraries import Libraries, ReadOnly, absolute, default_assets, installation, picker
@@ -48,6 +49,12 @@ class LocalServer(ThreadingHTTPServer):
         self.root = Path(root).resolve()
         self.identity = installation(self.root)
         self.transfers = transfers.Transfers()
+        self.updater = None
+        self.desktop = False
+        self.restarting = threading.Event()
+        self.activity = threading.Lock()
+        self.posts = 0
+        self.installing = False
         self.token = secrets.token_urlsafe(32)
         self.last_seen = time.monotonic()
         self.thumbs = lru_cache(maxsize=256)(lambda path, version: thumbnail(path))
@@ -143,6 +150,25 @@ class Handler(BaseHTTPRequestHandler):
                     not secrets.compare_digest(self.headers.get("X-Local-Token", ""), srv.token)):
                 return self.json({"error": "Refresh the gallery before importing."}, 403)
             name = args.get("name", [""])[0]
+            if url.path == "/api/update":
+                if not srv.updater:
+                    raise ValueError("Updates are available in the Windows launcher.")
+                action = args.get("action",[""])[0]
+                if action!="install":
+                    return self.json(srv.updater.request(action,name))
+                with srv.activity:
+                    if srv.posts!=1:
+                        raise ValueError("Wait for the current file operation to finish, then try again.")
+                    srv.installing=True
+                try:
+                    result=srv.updater.request(action,name)
+                    return self.json(dict(result,restart=not srv.desktop))
+                finally:
+                    with srv.activity:
+                        if srv.updater.previous and not srv.desktop:
+                            srv.restarting.set()
+                        else:
+                            srv.installing=False
             if url.path == "/api/transfer":
                 return self.json(srv.transfers.status(name,args.get("cancel")==["1"]))
             if url.path in ("/api/previews","/api/preview"):
@@ -229,7 +255,11 @@ class Handler(BaseHTTPRequestHandler):
             filename, kind = STATIC[url.path]
             return self.file(HERE / filename, kind)
         elif url.path == "/api/identity":
-            return self.json(dict(root=srv.identity,version=5))
+            return self.json(dict(root=srv.identity,version=updates.VERSION))
+        elif url.path == "/api/version":
+            return self.json(dict(root=srv.identity,version=updates.VERSION,
+                                  automatic=bool(srv.updater and not srv.updater.disabled.exists()),
+                                  enabled=bool(srv.updater),desktop=srv.desktop))
         elif url.path=="/api/usage":
             view = hub.view(key,scope)
             if not view.catalog:
@@ -299,7 +329,17 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.json({"error": "Cannot read or write that location. Check the file and folder permissions."}, 422)
 
-    do_POST = do_GET
+    def do_POST(self):
+        srv=self.server
+        with srv.activity:
+            if srv.installing:
+                return self.json({"error":"Art Library is updating. Retry after the restart."},409)
+            srv.posts+=1
+        try:
+            self.do_GET()
+        finally:
+            with srv.activity:
+                srv.posts-=1
 
 
 def existing_browser_server(root, port):
@@ -308,7 +348,7 @@ def existing_browser_server(root, port):
     try:
         conn.request("GET", "/api/identity")
         response = conn.getresponse()
-        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=5):
+        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=updates.VERSION):
             return f"http://127.0.0.1:{port}/"
     except (OSError, ValueError, http.client.HTTPException):
         pass
@@ -328,7 +368,11 @@ def main():
     parser.add_argument("--no-open", action="store_true", help="Serve the web app without opening a browser.")
     parser.add_argument("--desktop", action="store_true", help="Use the optional WebView2 window.")
     parser.add_argument("--idle-seconds", type=int, help="Stop the local server when idle.")
+    parser.add_argument("--no-updates",action="store_true",help="Disable release checks for this session.")
+    parser.add_argument("--verify-update",help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.verify_update is not None:
+        return 0 if args.verify_update==updates.VERSION and all((HERE/file).is_file() for file,_ in STATIC.values()) else 1
     root = args.root.resolve()
     desktop_mode = (args.desktop or args.capture) and not args.no_open
     browser_mode = not desktop_mode and not args.no_open
@@ -344,6 +388,9 @@ def main():
             return
         listener = LocalServer(root, 0, profile=args.profile)
     with listener as server:
+        server.desktop=bool(desktop_mode)
+        if FROZEN and not args.capture and not args.no_updates:
+            server.updater=updates.Updater(Path(sys.executable),server.libraries.profile.parent)
         if sys.stdout:
             print("Art Library running at " + server.url, flush=True)
         if browser_mode:
@@ -363,12 +410,20 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
-        if args.idle_seconds and args.idle_seconds > 0:
-            server.timeout = min(10, args.idle_seconds)
-            while time.monotonic() - server.last_seen < args.idle_seconds:
-                server.handle_request()
-        else:
-            server.serve_forever()
+        server.timeout=1
+        while not server.restarting.is_set():
+            if (args.idle_seconds and args.idle_seconds>0 and not server.posts and
+                    time.monotonic()-server.last_seen>=args.idle_seconds):
+                break
+            server.handle_request()
+    if server.restarting.is_set():
+        command=["--no-open","--root",str(root),"--port",str(server.server_port)]
+        if args.profile:
+            command.extend(["--profile",str(args.profile.resolve())])
+        if args.idle_seconds:
+            command.extend(["--idle-seconds",str(args.idle_seconds)])
+        updater=server.updater
+        updates.restart(updater.exe,updater.previous,command,server.server_port,server.identity,updater.offer.version)
 
 
 if __name__ == "__main__":

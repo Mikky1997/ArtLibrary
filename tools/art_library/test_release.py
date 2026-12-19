@@ -27,7 +27,7 @@ def run(temp,game,browser):
         s.bind(("127.0.0.1",0))
         port=s.getsockname()[1]
     url=f"http://127.0.0.1:{port}"
-    proc=subprocess.Popen([temp/APP,"--root",str(temp if game else temp/APP.parent),"--profile",str(temp/"settings"),"--no-open","--port",str(port),"--idle-seconds","5"],
+    proc=subprocess.Popen([temp/APP,"--root",str(temp if game else temp/APP.parent),"--profile",str(temp/"settings"),"--no-open","--no-updates","--port",str(port),"--idle-seconds","5"],
                           creationflags=subprocess.CREATE_NO_WINDOW)
     page=browser.new_page(viewport={"width":1280,"height":720})
     page.set_default_timeout(14000)
