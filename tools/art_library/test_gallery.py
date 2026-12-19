@@ -47,7 +47,7 @@ def launch(temp):
         try:
             with urlopen(url + "/api/library", timeout=3) as response:
                 initial = json.load(response)
-                assert {i["name"] for i in initial["items"] if i["format"]=="GLB"} == {"socket","filled","head-steward"}
+                assert {i["name"] for i in initial["items"] if i["format"]=="GLB"} == {"socket","filled"}
                 return process, url
         except OSError:
             time.sleep(.15)
@@ -84,12 +84,7 @@ def run(page, url, temp):
     tiles.nth(1).click()
     expect(page.locator("#placeholder")).to_be_hidden()
     expect(page.locator("#details")).to_contain_text("5 textures")
-    button("Enemies").click()
-    expect(tiles).to_have_count(1)
-    page.get_by_role("button",name="head-steward · Enemies/Approved/house/head-steward.glb",exact=True).click()
-    expect(page.locator("#placeholder")).to_be_hidden()
-    expect(page.locator(".ref")).to_have_count(4)
-    for ref in ["front","left","right","back"]:
+    for ref in ["01-Front","02-Facing-Left","03-Back","04-Facing-Right"]:
         button("View "+ref).click()
         expect(page.locator("#full")).to_be_visible()
         page.wait_for_function("() => document.querySelector('#art').naturalWidth>0")
@@ -97,8 +92,10 @@ def run(page, url, temp):
         expect(button("Fit to view")).to_have_text("130%")
         page.keyboard.press("Escape")
         expect(page.locator("#model")).to_be_visible()
-        expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("head-steward")
+        expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("filled")
         expect(page.locator("#placeholder")).to_be_hidden()
+    button("Enemies").click()
+    expect(tiles).to_have_count(0)
     button("Characters").click()
     tiles.nth(0).focus()
     page.keyboard.press("Space")
@@ -119,7 +116,7 @@ def run(page, url, temp):
     button("Expand preview").click()
     page.keyboard.press("Escape")
     assert page.locator("#results").evaluate("el=>el.scrollTop")==position
-    page.locator("#search").fill("head-steward.glb")
+    page.locator("#search").fill("filled.glb")
     expect(tiles).to_have_count(1)
     button("List view").click()
     expect(page.locator("#gallery")).to_have_class("list")
@@ -135,11 +132,11 @@ def run(page, url, temp):
     expect(page.locator("#crumbs")).to_contain_text("Pets")
     download = temp / "Downloads"
     download.mkdir()
-    source = temp/"assets/Enemies/Approved/house/head-steward.glb"
+    source = temp/"assets/Characters/Approved/elf/filled/filled.glb"
     model = download/"Sample.glb"
     sheet = download/"Sheet.png"
     shutil.copy2(source,model)
-    shutil.copy2(temp/"assets/source/art_direction/steward-views/front.png",sheet)
+    shutil.copy2(temp/"assets/source/art_direction/elf-assassin/Skinny-Clean-v3/01-Front.png",sheet)
     hashes = lambda: [hashlib.sha256(p.read_bytes()).digest() for p in [source,model,sheet]]
     original = hashes()
     for path, category, target in [(model, "Pets", "Pets"),
