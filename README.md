@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.3/ArtLibrary-1.0.3.exe"><strong>Download Art Library 1.0.3 for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.4/ArtLibrary-1.0.4.exe"><strong>Download Art Library 1.0.4 for Windows x64</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
   &nbsp; · &nbsp;
@@ -28,7 +28,7 @@
 
 ## Open a project
 
-1. Save [ArtLibrary-1.0.3.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.3/ArtLibrary-1.0.3.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
+1. Save [ArtLibrary-1.0.4.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.4/ArtLibrary-1.0.4.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
