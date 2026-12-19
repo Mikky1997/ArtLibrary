@@ -25,7 +25,7 @@ APP = Path(".art-cache/gallery/release/Open Studio.exe")
 def prepare(temp):
     (temp / APP).parent.mkdir(parents=True)
     shutil.copy2(os.environ.get('STUDIO_TEST_EXE',ROOT / APP), temp / APP)
-    for directory in ("Characters", "Enemies", "source/art_direction"):
+    for directory in ("Characters", "Enemies", "Environments", "Visual Effects", "source/art_direction"):
         shutil.copytree(ROOT/"assets"/directory, temp/"assets"/directory)
     for name in ("Weapons","Props"):
         (temp/"assets"/name).mkdir()
@@ -47,7 +47,11 @@ def launch(temp):
         try:
             with urlopen(url + "/api/library", timeout=3) as response:
                 initial = json.load(response)
-                assert {i["name"] for i in initial["items"] if i["format"]=="GLB"} == {"socket","filled"}
+                models={i["name"]:i for i in initial["items"] if i["format"]=="GLB"}
+                assert {"socket","filled","Waterfall Grove","Briar Widow","Dew Spitter","Thorn Guard","Rose Hunter"} <= models.keys()
+                assert len(models["Briar Widow"]["refs"]) >= 4
+                assert models["Briar Widow"]["textures"] == 3
+                assert all(not i["missing"] for i in models.values())
                 return process, url
         except OSError:
             time.sleep(.15)
@@ -95,7 +99,16 @@ def run(page, url, temp):
         expect(page.locator(".tile[aria-pressed=true] strong")).to_have_text("filled")
         expect(page.locator("#placeholder")).to_be_hidden()
     button("Enemies").click()
-    expect(tiles).to_have_count(0)
+    for name in ("Briar Widow","Rose Hunter","Dew Spitter","Thorn Guard"):
+        expect(tiles.get_by_text(name,exact=True)).to_be_visible()
+    button("Environments").click()
+    expect(tiles.get_by_text("Waterfall Grove",exact=True)).to_be_visible()
+    button("Visual Effects").click()
+    for name in ("Knife Fan","Dusk Bolt"):
+        tiles.get_by_text(name,exact=True).click()
+        page.wait_for_function("() => document.querySelector('video')?.readyState >= 1")
+        page.locator("video").evaluate("v=>v.play()")
+        page.wait_for_function("() => document.querySelector('video')?.currentTime > .1")
     button("Characters").click()
     tiles.nth(0).focus()
     page.keyboard.press("Space")
@@ -103,7 +116,7 @@ def run(page, url, temp):
     page.keyboard.press("Escape")
     button("source").click()
     button("art_direction").click()
-    expect(tiles).to_have_count(141)
+    expect(tiles.get_by_text("Widow Front",exact=True)).to_have_count(1)
     page.wait_for_function("() => Array.from(document.querySelectorAll('.holder img')).slice(0,6).every(i=>i.naturalWidth)")
     page.screenshot(path=OUT/"concepts.png")
     tiles.nth(21).click()
