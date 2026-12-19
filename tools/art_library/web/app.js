@@ -93,6 +93,7 @@ $('#less').onclick = ()=>scaleBy(1/1.3);
 
 async function present(row) {
   const key = row ? row.route+row.id+row.version : '';
+  if(row)$('#expandedHeading strong').textContent = row.name;
   if(previewKey===key) {
     if(!row)placeholder.textContent=peer?'Select an asset to preview':'Select a local asset to preview';
     return;
@@ -120,7 +121,6 @@ async function present(row) {
     return;
   }
   reset();
-  $('#expandedHeading strong').textContent = row.name;
   placeholder.textContent = 'Loading preview…';
   function fail(message) {
     if (request!==selection) return;

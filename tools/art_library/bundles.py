@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import posixpath
 import re
 import struct
 import tempfile
@@ -46,22 +47,52 @@ def fbx_info(stream):
     return {"imageNames": list(names.values()), "companionNames":sorted(companions), "textures": len(names)}
 
 
+def parse_settings(data):
+    try:
+        info = json.loads(data.decode("utf-8-sig"))
+    except (ValueError, RecursionError) as exc:
+        raise ValueError("Invalid model settings.") from exc
+    if not isinstance(info,dict) or not isinstance(info.get("textures",[]),list):
+        raise ValueError("Invalid model metadata.")
+    return info
+
+
+def validate_settings(side, files):
+    """Resolve folder imports only against the incoming files, never the destination."""
+    model = side.with_suffix("").with_suffix("")
+    if model not in files or len(files[side]) > 65536:
+        raise ValueError("Check the matching model and settings size for "+side.name)
+    info = parse_settings(files[side])
+    for entry in info.get("textures",[]):
+        if not isinstance(entry,dict) or not isinstance(entry.get("role"),str):
+            raise ValueError("Invalid texture entry in "+side.name)
+        rel = entry.get("file")
+        if not isinstance(rel,str) or rel.startswith("/") or ":" in rel or "\\" in rel:
+            raise ValueError("Invalid texture path in "+side.name)
+        path = Path(posixpath.normpath(posixpath.join(model.parent.as_posix(),rel)))
+        if path not in files or path.suffix.lower() not in IMAGE_TYPES:
+            raise ValueError("Missing texture in the selected folder · "+rel)
+
+
 def model_settings(path):
     side = Path(str(path)+".studio.json")
     if side.exists() or side.is_symlink():
         if side.is_symlink() or not side.is_file() or side.stat().st_size>65536:
             raise ValueError("Invalid model settings.")
-        info = json.loads(side.read_text(encoding="utf-8"))
-        if not isinstance(info,dict) or not isinstance(info.get("textures",[]),list):
-            raise ValueError("Invalid model metadata.")
-        return info
+        return parse_settings(side.read_bytes())
     return {}
 
 
 def link_glb(catalog, models, images):
     """Link explicitly declared maps and Godot-extracted copies of embedded images."""
     used = set()
+    if not models:
+        return used
     indexed = {p:p for p in images}
+    extracted = {}
+    if any(row.get("maps") for row in models):
+        for image in images:
+            extracted.setdefault((image.parent, image.stem.casefold()), image)
     for row in models:
         path = catalog.paths[row["id"]]
         settings = catalog.settings.get(row["id"],{})
@@ -86,11 +117,10 @@ def link_glb(catalog, models, images):
         for part in embedded:
             # Godot extracts embedded images as Model_Image.jpg on import.
             name = path.stem+"_"+part["name"]
-            for candidate in images:
-                if candidate.parent==path.parent and candidate.stem==name:
-                    bindings.append((candidate,part))
-                    part["extracted"] = True
-                    break
+            candidate = extracted.get((path.parent,name.casefold()))
+            if candidate:
+                bindings.append((candidate,part))
+                part["extracted"] = True
         for img, info in bindings:
             try:
                 stat = img.stat()
@@ -116,26 +146,29 @@ def link_glb(catalog, models, images):
 def link_maps(catalog, models, images):
     """Only consume explicitly named images or a matching sibling .fbm folder."""
     used = set()
+    if not models:
+        return used
+    by_folder = defaultdict(dict)
+    for image in images:
+        by_folder[image.parent].setdefault(image.name.casefold(),[]).append(image)
     for row in models:
         path = catalog.paths[row["id"]]
-        siblings = defaultdict(list)
         sidecar = path.with_suffix(".fbm")
-        for image in images:
-            if image.parent in (path.parent,sidecar):
-                siblings[image.name.casefold()].append(image)
+        siblings = by_folder.get(path.parent,{})
+        companion = by_folder.get(sidecar,{})
         names = row.pop("imageNames", [])
         companions = row.pop("companionNames",[])
         if not names:
-            names = [p.name for p in images if p.parent == sidecar]
+            names = [group[0].name for group in companion.values()]
         maps, missing = [], []
         digest = hashlib.sha256(row["version"].encode())
         for name in names:
-            hits = siblings[name.casefold()]
-            exact = [p for p in hits if p.parent == sidecar]
-            if len(exact or hits) != 1 or (not exact and (sidecar.is_dir() or name.casefold() in companions)):
+            exact = companion.get(name.casefold())
+            hits = exact or siblings.get(name.casefold(),[])
+            if len(hits) != 1 or (not exact and (sidecar.is_dir() or name.casefold() in companions)):
                 missing.append(name)
                 continue
-            file = (exact or hits)[0]
+            file = hits[0]
             try:
                 stat = file.stat()
             except OSError:

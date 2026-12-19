@@ -7,7 +7,7 @@ import re
 import tempfile
 import threading
 
-from bundles import purpose
+from bundles import parse_settings, purpose
 from catalog import (IMAGE_TYPES, MAX_BYTES, MEDIA, SOUNDS, VIDEOS, describe,
                      folder_path, inside, inspect_file, valid_name, visible_folder)
 from changes import Locked, move_set
@@ -165,25 +165,27 @@ class Remote:
 
     def _model(self, name, info):
         path = PurePosixPath(name)
-        side = name + ".studio.json"
+        side_key = (name + ".studio.json").casefold()
+        side = self.bycase.get(side_key)
+        if side is None and side_key in self.bycase:
+            raise Locked("Model settings filenames conflict on Windows.")
         missing, bindings = [], []
         settings = {}
-        if side in self.files:
+        if side:
             if self.files[side]["size"] > 65536:
                 raise Locked("Model settings too large.")
-            settings = json.loads(self.api.blob(self.url,self.files[side]))
-            if not isinstance(settings,dict):
-                raise Locked("Invalid model settings.")
+            settings = parse_settings(self.api.blob(self.url,self.files[side]))
         if path.suffix.lower() == ".fbx":
-            companion = str(path.with_suffix(".fbm"))
+            companion = str(path.with_suffix(".fbm")).casefold()
+            has_companion = any(folder.casefold()==companion for folder in self.folders)
             names = info.pop("imageNames",[])
             required = info.pop("companionNames",[])
             if not names:
-                names = [posixpath.basename(n) for n in self.files if posixpath.dirname(n)==companion
+                names = [posixpath.basename(n) for n in self.files if posixpath.dirname(n).casefold()==companion
                          and PurePosixPath(n).suffix.lower() in IMAGE_TYPES]
             for image in names:
                 hit = self.bycase.get((companion+"/"+image).casefold())
-                if not hit and companion not in self.folders and image.casefold() not in required:
+                if not hit and not has_companion and image.casefold() not in required:
                     hit = self.bycase.get(str(path.parent/image).casefold())
                 if not hit:
                     missing.append(image)

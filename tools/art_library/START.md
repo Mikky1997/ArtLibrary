@@ -13,6 +13,8 @@ Extract the ZIP to a folder outside your game, such as `C:\Tools\Art Library`. D
 ## Work locally
 
 - Each local tab follows the actual folders. Create a folder in Explorer, or use the folder button in the app. Use **Import** or drop files and folders into the window. Imported files are copied. Editing a model during import saves only the edited GLB and leaves the original download alone.
+- For models with external textures or a matching `.studio.json` file, import the folder that contains the model and all its textures. Choose **Original** to preserve the settings. If a texture lives in a sibling folder, select the parent folder that includes both.
+- Some textures depend on the model's filename. Art Library blocks renaming an FBX with a matching `.fbm` folder or a GLB with Godot-extracted textures. When approving a conflicting model, **Keep Both** puts an incoming model with separate textures in its own numbered folder.
 - The gallery recognizes `Approved` and `Not Approved` wherever you already use them. Other folders work too. Changes from Manage file affect the files on disk. Trash has Undo. Explorer edits bypass the app's checks.
 - Drag to rotate a model and scroll to zoom. Double-click or press Space to expand. Escape returns to the gallery. Animation controls appear for embedded clips. A reusable visual effect can have its own folder under `Visual Effects` with `Preview.webm` or `Preview.mp4` and its supporting files.
 - **Where Used** appears in a Godot project. It checks saved references in the background. Save your scenes and resolve references before removing an asset. The index cannot see unsaved work or every runtime lookup.

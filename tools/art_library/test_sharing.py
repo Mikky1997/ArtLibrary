@@ -128,6 +128,17 @@ class RepositoryTests(unittest.TestCase):
         restored.view("local").catalog.import_file("Pets","Local.png",image())
         self.assertTrue((self.root/"assets/Pets/Local.png").exists())
 
+    def test_offline_startup_skips_disconnected_cached_tab(self):
+        drive=self.root/"Removable"
+        drive.mkdir()
+        key=self.hub.local(drive)["tab"]
+        drive.rename(self.root/"Disconnected")
+        self.assertIs(self.hub.startup(),self.local)
+        self.assertIn(key,self.hub.records)
+        (self.root/"Disconnected").rename(drive)
+        self.assertEqual(self.hub.startup().key,key)
+        self.assertFalse(self.api.calls)
+
     def test_read_only_server_enforcement(self):
         Thread(target=self.server.serve_forever,daemon=True).start()
         self.addCleanup(self.server.shutdown)
@@ -192,6 +203,25 @@ class RepositoryTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 remote.copy(dict(row,folder="Pets",subfolder="../escape"),self.local.catalog)
         self.assertFalse(list((self.root/"assets/Pets").iterdir()))
+
+    def test_windows_case_for_remote_settings_and_companion_folders(self):
+        side="assets/Pets/FOX.GLB.STUDIO.JSON"
+        self.files[side]=json.dumps(dict(textures=[dict(file="paint.png",role="Base color")])).encode()
+        self.files["assets/Pets/Paint.png"]=image()
+        self.files["assets/Pets/Cat.fbx"]=b"FBXHeaderExtension: FBXVersion: 7400 Geometry Vertices"
+        self.files["assets/Pets/CAT.FBM/Paint.png"]=image()
+        remote=self.open().remote
+        rows={r["name"]:r for r in remote.snapshot()["items"]}
+        for name in ("Fox","Cat"):
+            remote.copy(dict(rows[name],folder="Pets",subfolder=name),self.local.catalog)
+        self.assertEqual((self.root/"assets/Pets/Fox/Paint.png").read_bytes(),image())
+        self.assertEqual((self.root/"assets/Pets/Cat/CAT.FBM/Paint.png").read_bytes(),image())
+        self.files["assets/Pets/Fox.glb.studio.json"]=b"{}"
+        remote=self.open(folder="").remote
+        fox=next(r for r in remote.snapshot()["items"] if r["name"]=="Fox")
+        with self.assertRaisesRegex(Locked,"conflict"):
+            remote.copy(dict(fox,folder="Pets",subfolder="Bad"),self.local.catalog)
+        self.assertFalse((self.root/"assets/Pets/Bad").exists())
 
     def test_recording_and_reusable_effect(self):
         files=[("Preview.mp4",b"0000ftypisom"),("Fire.tscn",b'[gd_scene]\n[ext_resource path="Textures/test.png"]'),

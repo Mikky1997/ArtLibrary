@@ -75,6 +75,59 @@ class Workflow(unittest.TestCase):
         row, = self.lib.snapshot(True)["items"]
         self.assertEqual(row["missing"],["paint.png"])
 
+    def test_folder_import_retains_settings_and_rejects_incomplete_sets(self):
+        name="Models/Dog.glb"
+        settings=json.dumps(dict(turn=90,textures=[dict(file="../Maps/paint.png",role="Base color")])).encode()
+        files=[(name,model()),(name+".studio.json",settings),("Maps/paint.png",image())]
+        for bad in (files[:2],files[1:],[(name,model()),(name+".studio.json",b"{")],
+                    [(name,model()),(name+".studio.json",settings.replace(b"../",b"../../")),files[2]]):
+            with self.assertRaises(ValueError):
+                self.lib.import_folder(self.draft,"Download",package(bad))
+            self.assertFalse((self.lib.assets/self.draft/"Download").exists())
+        uid=self.lib.import_folder(self.draft,"Download",package(files))
+        self.lib.refresh(True)
+        row=self.lib.rows[uid]
+        self.assertEqual((row["turn"],row["textures"],row["missing"]),(90,1,[]))
+        side=self.lib.assets/self.draft/"Download"/(name+".studio.json")
+        self.assertEqual(side.read_bytes(),settings)
+        side.write_bytes(settings.replace(b"90",b"45"))
+        with self.assertRaisesRegex(Locked,"changed"):
+            self.changes.apply(dict(row,action="delete"))
+        self.assertNotEqual(self.lib.rows[uid]["version"],row["version"])
+
+    def test_existing_settings_cannot_attach_to_an_unrelated_model(self):
+        side=self.folder/"Fox.glb.studio.json"
+        side.write_text('{"turn":90}')
+        incoming=self.lib.import_file(self.draft,"Fox.glb",model())
+        conflict=self.apply(incoming,"approve")["conflict"]
+        self.assertTrue(conflict["companions"])
+        with self.assertRaisesRegex(Locked,"settings"):
+            self.apply(incoming,"approve",previous=conflict["version"],choice="replace")
+        self.apply(incoming,"approve",previous=conflict["version"],choice="both")
+        self.assertTrue((self.folder/"Fox 2.glb").is_file())
+        self.assertEqual(side.read_text(),'{"turn":90}')
+        (self.folder/"Other.glb.studio.json").write_text("{}")
+        with self.assertRaisesRegex(Locked,"settings"):
+            self.apply(incoming,"rename",name="Other")
+        with self.assertRaisesRegex(FileExistsError,"settings"):
+            self.lib.import_file("Pets/Approved","Other.glb",model())
+        self.assertFalse((self.folder/"Other.glb").exists())
+
+    def test_keep_both_preserves_package_names_and_separates_textures(self):
+        for folder in (self.folder,self.lib.assets/self.draft):
+            (folder/"Fox.glb").write_bytes(model())
+            (folder/"Fox.glb.studio.json").write_text(json.dumps({
+                "textures":[dict(file="coat.png",role="Base color")]}))
+            (folder/"coat.png").write_bytes(image())
+        incoming=self.lib.asset_id(self.lib.assets/self.draft/"Fox.glb",True)
+        conflict=self.apply(incoming,"approve")["conflict"]
+        (self.folder/"Fox 2").mkdir()
+        self.apply(incoming,"approve",previous=conflict["version"],choice="both")
+        rows=self.lib.snapshot(True)["items"]
+        self.assertEqual({r["path"] for r in rows},{"Pets/Approved/Fox.glb","Pets/Approved/Fox 3/Fox.glb"})
+        self.assertEqual(len({r["maps"][0]["id"] for r in rows}),2)
+        self.assertTrue(all(not r["missing"] for r in rows))
+
     def test_partial_metadata_must_not_orphan_a_shared_map(self):
         for name in ("Cat","Dog"):
             (self.folder/(name+".glb")).write_bytes(model())
@@ -210,6 +263,9 @@ class Workflow(unittest.TestCase):
         fbx = b'FBXHeaderExtension: FBXVersion: 7400 Geometry Vertices "model.fbm/paint.png"'
         source = package([("model.fbx",fbx),("model.fbm/paint.png",image())])
         uid = self.lib.import_folder(self.draft,"Bird",source)
+        with self.assertRaisesRegex(Locked,"fbm"):
+            self.apply(uid,"rename",name="Sparrow")
+        self.assertTrue((self.lib.assets/self.draft/"Bird/model.fbx").is_file())
         self.apply(uid,"approve")
         self.lib.refresh(True)
         self.assertEqual(self.lib.rows[uid]["textures"],1)

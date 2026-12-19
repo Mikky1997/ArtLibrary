@@ -179,6 +179,10 @@ class Changes:
             if src==dest:
                 raise Locked("Choose a different name or folder.")
             inside(lib.root,dest)
+            if action=="rename" and row["format"]=="FBX" and src.with_suffix(".fbm").is_dir():
+                raise Locked("This FBX uses a matching .fbm folder. Keep the original name to preserve texture links.")
+            if action=="rename" and any(m.get("extracted") for m in row.get("maps",[])):
+                raise Locked("Keep the original model name to preserve Godot's extracted texture links.")
             backup = []
             if dest.exists():
                 if row.get("effect") or action!="approve" or not dest.is_file():
@@ -186,27 +190,37 @@ class Changes:
                 old_row = next((r for r in lib.rows.values() if lib.paths[r["id"]]==dest),None)
                 if not old_row:
                     raise Locked("The destination changed. Refresh first.")
+                companions = Path(str(dest)+".studio.json").exists() or any(
+                    "id" in m for m in old_row.get("maps",[]))
                 if req.get("previous")!=old_row["version"]:
                     return {"conflict":{"name":old_row["name"],"version":old_row["version"],
+                                        "companions":companions,
                                         "size":old_row["size"],"locked":bool(self.report["uses"].get(old_row["id"]))}}
                 if req.get("choice")=="both":
-                    if len(sources)>1 and row["format"]=="FBX":
-                        dest = dest.parent.with_name(dest.parent.name+" "+secrets.token_hex(2))/dest.name
-                        if not dest.is_relative_to(base):
-                            raise Locked("Place this FBX in its own subfolder first.")
-                    else:
-                        count = 2
-                        while (candidate:=dest.with_name(f"{dest.stem} {count}{dest.suffix}")).exists():
-                            count += 1
-                        dest = candidate
+                    # Preserve filenames inside textured packages, including .fbm references.
+                    grouped = any("id" in m for m in row.get("maps",[]))
+                    count = 2
+                    while True:
+                        name = f"{dest.stem} {count}"
+                        candidate = dest.with_name(valid_name(name if grouped else name+dest.suffix))
+                        if not candidate.exists() and not Path(str(candidate)+".studio.json").exists():
+                            break
+                        count += 1
+                    dest = candidate/dest.name if grouped else candidate
                 elif req.get("choice")=="replace":
                     self.ensure_free(old_row["id"])
+                    if companions:
+                        raise Locked("Keep both versions to preserve the approved model's settings and textures.")
                     if row["format"]=="FBX":
                         raise Locked("Keep both FBX packages to protect their separate textures.")
                     # Keep Godot's existing import settings and identity for the same path.
                     backup = [(dest,self.bin()/dest.name)]
                 else:
                     raise Locked("Choose Replace or Keep Both.")
+            if row["format"] in {"GLB","FBX"} and Path(str(dest)+".studio.json").exists():
+                raise Locked("Model settings already exist here. Choose another name or keep both versions.")
+            if row["format"]=="FBX" and dest.with_suffix(".fbm").is_dir() and not src.with_suffix(".fbm").is_dir():
+                raise Locked("A different .fbm texture folder already exists here. Choose another destination.")
             if dest.parent != src.parent and any(not path.is_relative_to(src.parent) for path in sources):
                 raise Locked("This package uses a sibling folder. Keep its textures in place.")
             lib.before_write()

@@ -382,7 +382,8 @@ export function sharing({refreshPreviews,$,tag,button,post,get,open,toast,settin
       } else result=await copyFiles();
       if(current()){
         close();
-        await open(dest.tab,true,result);
+        // Remember the local tab we reveal, without reopening a linked checkout.
+        await open(dest.tab,!!dest.branch,result);
         toast('Copied '+result.path);
       }
     });

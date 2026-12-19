@@ -1,9 +1,11 @@
+const supported = /\.(glb|fbx|(?:glb|fbx)\.studio\.json|png|jpe?g|webp|svg|mp4|webm|tscn|tres|gdshader|gdshaderinc|mp3|ogg|flac|m4a|wav)$/i;
+
 // Read directories in batches. Chromium may return as few as 100 children per call.
 async function collect(entry, path, output) {
   if (entry.name.startsWith('.') || entry.name==='Thumbs.db') return;
   if (entry.isFile) {
     const file = await new Promise((resolve,reject)=>entry.file(resolve,reject));
-    if (/\.(glb|fbx|png|jpe?g|webp|svg|mp4|webm|tscn|tres|gdshader|gdshaderinc|mp3|ogg|flac|m4a|wav)$/i.test(file.name)) output.push({path:path+file.name,file});
+    if (supported.test(file.name)) output.push({path:path+file.name,file});
     return;
   }
   const reader=entry.createReader();
@@ -34,7 +36,7 @@ function packageName(parts) {
 }
 
 export function directoryItems(files) {
-  const parts=[...files].filter(file=>/\.(glb|fbx|png|jpe?g|webp|svg|mp4|webm|tscn|tres|gdshader|gdshaderinc|mp3|ogg|flac|m4a|wav)$/i.test(file.name)).map(file=>({file,path:file.webkitRelativePath.split('/').slice(1).join('/')}));
+  const parts=[...files].filter(file=>supported.test(file.name)).map(file=>({file,path:file.webkitRelativePath.split('/').slice(1).join('/')}));
   return parts.length ? [bundle(parts[0].file.webkitRelativePath.split('/')[0],parts)] : [];
 }
 

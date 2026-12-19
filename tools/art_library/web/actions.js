@@ -134,11 +134,12 @@ export function fileActions({$,tag,button,post,toast,snapshot,redraw,changed}) {
       if (result.conflict) {
         const c=result.conflict;
         const options=[action('Cancel',close),action('Keep Both',()=>apply(row,type,{choice:'both',previous:c.version}),'primary')];
-        if (!c.locked && row.format!=='FBX') options.splice(1,0,action('Replace',()=>apply(row,type,{choice:'replace',previous:c.version})));
+        if (!c.locked && !c.companions && row.format!=='FBX') options.splice(1,0,action('Replace',()=>apply(row,type,{choice:'replace',previous:c.version})));
         modal('A version is already approved',[
           tag('p','',c.name+' · '+(c.size/1048576).toFixed(2)+' MB'),
           tag('p','muted','Incoming '+row.format+' · '+(row.size/1048576).toFixed(2)+' MB'),
           tag('p','',c.locked?'The approved version is in use. Keep both and switch the references first.':
+              c.companions?'Keep both to preserve the approved model’s settings and textures.':
               row.format==='FBX'?'Keep both packages to preserve external textures.':'Replace updates the approved file. Keep Both gives the new file its own name.')
         ],options);
         return;

@@ -226,6 +226,7 @@ def local_tabs(browser, temp):
             button("Copy").click()
             expect(button("Art · Local")).to_have_attribute("aria-pressed","true")
             expect(page.locator(".tile[aria-pressed=true]")).to_contain_text("Fox")
+            assert server.libraries.startup().catalog.assets==two
             assert (two/"Weapons/paint.png").read_bytes()==image()
             assert (one/"Assets/Pets/Fox.glb").is_file()
             expect(page.locator("#search")).to_have_value("")
@@ -266,6 +267,26 @@ def local_tabs(browser, temp):
             button("Copy").click()
             expect(button("Art · Local")).to_have_attribute("aria-pressed","true")
             assert (two/"Weapons/Pony.glb").is_file()
+            download=temp/"Download"
+            download.mkdir()
+            (download/"Bird.glb").write_bytes(animated())
+            (download/"Bird.glb.studio.json").write_text(json.dumps({
+                "turn":45,"textures":[{"file":"feathers.png","role":"Base color"}]}))
+            (download/"feathers.png").write_bytes(image())
+            (download/"unrelated.json").write_text("{}")
+            page.locator("#import").click()
+            page.locator("#target").select_option("Weapons")
+            page.locator("#directory").set_input_files(download)
+            expect(page.locator("#fileList")).to_contain_text("3 files")
+            expect(page.locator("#settingsNote")).to_be_visible()
+            expect(page.locator("#editStatus")).to_contain_text("Bird.glb")
+            page.locator("#confirmImport").click()
+            expect(dialog).to_be_hidden()
+            expect(page.locator(".tile[aria-pressed=true]")).to_contain_text("Bird")
+            expect(page.locator("#details")).to_contain_text("Texture files")
+            copied=two/"Weapons/Download"
+            assert (copied/"Bird.glb.studio.json").read_bytes()==(download/"Bird.glb.studio.json").read_bytes()
+            assert not (copied/"unrelated.json").exists()
             assert not errors,errors
             print("Passed GitHub-first setup, two local folders, duplicate detection, copy with texture, rename, drag, reorder, reload and safe close.")
         except Exception:

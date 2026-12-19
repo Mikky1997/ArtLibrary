@@ -162,6 +162,9 @@ class Libraries:
             for key in dict.fromkeys([self.last_local, *self.records]):
                 if "path" in self.records.get(key, {}):
                     try:
+                        # A previous window may still have a view of a disconnected drive.
+                        if not Path(self.records[key]["path"]).is_dir():
+                            continue
                         return self.view(key)
                     except (OSError, ValueError):
                         continue  # Keep disconnected drives in the tab list for retry or removal.

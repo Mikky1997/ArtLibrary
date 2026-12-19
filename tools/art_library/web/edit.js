@@ -108,11 +108,13 @@ export function importEditor($,post) {
   async function start(chosen) {
     clear();
     if (chosen.length!==1) return;
-    const item=chosen[0], files=item.parts?.map(p=>p.file)||[item];
+    const item=chosen[0], all=item.parts?.map(p=>p.file)||[item];
+    const files=all.filter(f=>!/\.(glb|fbx)\.studio\.json$/i.test(f.name));
     const models=files.filter(f=>/\.(glb|fbx)$/i.test(f.name));
     if (models.length!==1 || files.length>1 && files.some(f=>!/\.(glb|fbx|png|jpe?g|webp)$/i.test(f.name))) return;
     const file=models[0], current=version;
     panel.hidden=false;
+    $('#settingsNote').hidden=all.length===files.length;
     modes.forEach(b=>{b.disabled=true;b.setAttribute('aria-pressed',String(b.dataset.mode==='original'))});
     status.textContent='Checking files…';
     try {

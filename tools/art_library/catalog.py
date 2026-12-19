@@ -17,7 +17,7 @@ from xml.etree import ElementTree
 from PIL import Image, ImageOps
 
 from media_types import IMAGE_TYPES as RASTERS, unique_id
-from bundles import fbx_info, link_glb, link_maps, model_settings, publish, unpack
+from bundles import fbx_info, link_glb, link_maps, model_settings, publish, unpack, validate_settings
 
 SKIP_DIRS = {"node_modules", "__pycache__"}
 STATUSES = ("Approved", "Not Approved")
@@ -221,6 +221,8 @@ class Catalog:
             dest = inside(self.root, base / name)
             if dest.exists():
                 raise FileExistsError("That name is already in this folder. Rename the incoming file first.")
+            if ext in {".glb",".fbx"} and Path(str(dest)+".studio.json").exists():
+                raise FileExistsError("Model settings already exist here. Choose a different name.")
             # Only publish a complete file. A concurrent Explorer copy must win over our import.
             with tempfile.TemporaryDirectory(dir=base, prefix=".import-") as staging:
                 tmp = Path(staging) / "asset.tmp"
@@ -241,6 +243,9 @@ class Catalog:
         if effect:
             effects.validate_effect({p.as_posix():v for p,v in parts.items()})
         for path, payload in parts.items():
+            if path.name.lower().endswith((".glb.studio.json",".fbx.studio.json")):
+                validate_settings(path,parts)
+                continue
             if effect and path.suffix.lower() in effects.SOURCES:
                 continue
             ext = path.suffix.lower()
@@ -348,9 +353,14 @@ class Catalog:
                 if not row or row["format"] not in ("GLB","FBX"):
                     continue
                 try:
-                    self.settings[row["id"]] = model_settings(path)
+                    settings = model_settings(path)
+                    self.settings[row["id"]] = settings
+                    if settings:
+                        # Preview and edit requests must also expire when only the sidecar changes.
+                        row["version"] = hashlib.sha256(json.dumps([row["version"],settings]).encode()).hexdigest()[:24]
                 except (ValueError,OSError):
                     self.warning = "Could not read preview settings for " + row["name"]
+                    row["error"] = self.warning
                 if row["format"] == "FBX":
                     models.append(row)
                 elif "maps" in row:

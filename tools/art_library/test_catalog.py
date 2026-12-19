@@ -108,6 +108,29 @@ class GalleryTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(),b"previous")
         self.assertEqual(list(path.parent.glob("*.png")), [path])
 
+    def test_texture_matching_stays_in_the_correct_model_folder(self):
+        doc=json.loads(model()[20:])
+        doc["images"]=[dict(name="Skin")]
+        body=json.dumps(doc).encode()
+        body+=b" "*(-len(body)%4)
+        glb=struct.pack("<4sIII4s",b"glTF",2,len(body)+20,len(body),b"JSON")+body
+        for folder in ("One","Two"):
+            self.put(folder+"/Pet.glb",glb)
+            self.put(folder+"/Pet_Skin.png",image())
+            self.put(folder+"/Dog.fbx",b'FBXHeaderExtension: FBXVersion: 7400 Geometry Vertices "Dog.fbm/fur.png"')
+            self.put(folder+"/Dog.fbm/Fur.png",image())
+            self.put(folder+"/fur.png",image())
+        items=self.library.snapshot(True)["items"]
+        self.assertEqual(len(items),6)
+        for row in items:
+            if row["format"]=="GLB":
+                self.assertTrue(row["maps"][0]["extracted"])
+                self.assertEqual(row["maps"][0]["path"],row["category"]+"/Pet_Skin.png")
+            elif row["format"]=="FBX":
+                self.assertEqual(row["maps"][0]["path"],row["category"]+"/Dog.fbm/Fur.png")
+            else:
+                self.assertEqual(row["name"],"fur")
+
     def test_reject_external_link(self):
         external = self.root / "Downloads"
         external.mkdir()
