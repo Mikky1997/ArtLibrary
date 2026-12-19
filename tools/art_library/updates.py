@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlsplit
 
 
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 REPO = "Mikky1997/ArtLibrary"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIMIT = 96 * 1024**2

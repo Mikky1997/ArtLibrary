@@ -1,3 +1,5 @@
+import {updateRestart} from './lifetime.js';
+
 // Keep the release check separate from connecting to a user's GitHub libraries.
 async function version() {
   const response=await fetch('/api/version',{cache:'no-store',signal:AbortSignal.timeout(2500)});
@@ -85,6 +87,7 @@ export async function startupUpdates($,post,toast) {
     if(!result.restart) {
       show(null,'Update installed. Close this window and reopen Art Library.');
     } else {
+      updateRestart(true);
       status.textContent='Restarting Art Library…';
       let offline=false;
       for(let attempt=0;attempt<90;attempt++) {
@@ -96,6 +99,7 @@ export async function startupUpdates($,post,toast) {
           if(offline)break;
         } catch {offline=true}
       }
+      updateRestart(false);
       show(null,'Restart could not be confirmed. Reopen Art Library from the launcher.');
     }
     lock(false);

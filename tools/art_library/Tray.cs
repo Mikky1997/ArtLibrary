@@ -24,11 +24,6 @@ internal static class LibraryTray
             var updates = menu.Items.Add("Check for updates…", null, (s, e) => Send("updates"));
             menu.Items.Add(new ToolStripSeparator());
             var quit = menu.Items.Add("Quit Art Library", null, (s, e) => Send("quit"));
-            var force = menu.Items.Add("Force Quit…", null, (s, e) => {
-                if (test || MessageBox.Show("Force quit Art Library? An unfinished import, copy or thumbnail may be lost.",
-                    "Art Library", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
-                    MessageBoxDefaultButton.Button2) == DialogResult.Yes) Send("force");
-            });
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Send("open"); };
             // The pipe closes even if the launcher crashes. Remove the icon on the UI thread.
             var ui = new WindowsFormsSynchronizationContext();
@@ -46,13 +41,11 @@ internal static class LibraryTray
                                 if (command == "open") open.PerformClick();
                                 if (command == "updates") updates.PerformClick();
                                 if (command == "quit") quit.PerformClick();
-                                if (command == "force") force.PerformClick();
                             }
-                            else if (command == "busy" || command == "updating")
+                            else if (command == "updating")
                             {
                                 tray.ShowBalloonTip(4000, "Art Library",
-                                    command == "busy" ? "Work is still in progress. Try quitting again when it finishes."
-                                                      : "Wait for the update to finish before quitting.",
+                                    "Wait for the update to finish before quitting.",
                                     ToolTipIcon.Info);
                             }
                         }, null);

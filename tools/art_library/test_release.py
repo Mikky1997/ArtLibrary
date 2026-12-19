@@ -1,10 +1,12 @@
 """Run the standalone EXE from a plain folder and a disposable project without touching the desktop."""
 import json
+from contextlib import contextmanager
 from pathlib import Path
 import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import time
 from urllib.request import urlopen
 
@@ -13,6 +15,8 @@ from playwright.sync_api import sync_playwright,expect
 from test_gallery import ROOT,EDGE,OUT
 from test_team_browser import animated
 from updates import VERSION, asset_name
+from lifetime import Pages, tray_command
+from server import LocalServer
 
 APP=Path("Art Library")/asset_name(VERSION)
 
@@ -20,6 +24,58 @@ APP=Path("Art Library")/asset_name(VERSION)
 def copy_launcher(temp):
     (temp/APP.parent).mkdir()
     shutil.copyfile(ROOT/".art-cache/gallery/release"/APP.name,temp/APP)
+
+
+@contextmanager
+def browser_service(root, profile, port):
+    with LocalServer(root,port,profile=profile) as app:
+        app.pages=Pages()
+        worker=threading.Thread(target=app.run,args=(1800,),daemon=True)
+        worker.start()
+        try:
+            yield app
+        finally:
+            tray_command(app,"quit")
+            worker.join(2)
+            assert not worker.is_alive()
+
+
+def reconnect(temp,browser):
+    profile=temp/"settings"
+    profile.mkdir()
+    art=temp/"art"
+    art.mkdir()
+    tabs={"tabs":{"local":{"path":str(art),"alias":"My art"}},"lastLocal":"local"}
+    (profile/"tabs.json").write_text(json.dumps(tabs))
+    page=browser.new_page(viewport={"width":960,"height":600})
+    page.set_default_timeout(10000)
+    stopped=page.locator("#stoppedDialog")
+    try:
+        with browser_service(temp,profile,0) as app:
+            port=app.server_port
+            page.goto(app.url)
+            expect(page.locator(".libraryTab")).to_have_text("My art")
+            page.locator("#connections").click()
+            expect(page.locator("#actionDialog")).to_be_visible()
+        expect(stopped).to_be_visible(timeout=10000)
+        page.keyboard.press("Escape")
+        expect(stopped).to_be_visible()
+        page.screenshot(path=OUT/"stopped.png")
+        with browser_service(temp,temp/"different",port) as other:
+            with page.expect_response("**/api/session",timeout=6500):
+                page.wait_for_timeout(100)
+            expect(stopped).to_be_visible()
+            assert not other.pages.sessions
+        with browser_service(temp,profile,port) as reopened:
+            page.wait_for_event("load",timeout=10000)
+            expect(stopped).to_be_hidden()
+            expect(page.locator(".libraryTab")).to_have_text("My art")
+            page.locator("#connections").click()
+            expect(page.locator("#actionDialog")).to_be_visible()
+            assert reopened.pages.sessions
+        print("Passed tray quit, stopped screen, profile isolation and automatic reconnection.")
+    finally:
+        page.close()
 
 
 def standalone(temp, browser):
@@ -68,7 +124,7 @@ def standalone(temp, browser):
 
 def tray_menu():
     host=ROOT/".art-cache/gallery/desktop/ArtLibraryWindow.exe"
-    commands="open\nupdates\nquit\nforce\n"
+    commands="open\nupdates\nquit\n"
     result=subprocess.run([host,"--check-tray",VERSION],input=commands,text=True,capture_output=True,
                           creationflags=subprocess.CREATE_NO_WINDOW,timeout=10,check=True)
     assert result.stdout==commands, result
@@ -162,6 +218,8 @@ if __name__=="__main__":
     with sync_playwright() as runner:
         browser=runner.chromium.launch(executable_path=str(EDGE),headless=True,
                                        args=["--enable-unsafe-swiftshader","--disable-extensions"])
+        with tempfile.TemporaryDirectory() as t:
+            reconnect(Path(t),browser)
         with tempfile.TemporaryDirectory() as t:
             standalone(Path(t),browser)
         for game in (False,True):

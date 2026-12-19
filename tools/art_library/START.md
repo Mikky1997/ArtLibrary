@@ -4,7 +4,9 @@ Save the versioned Art Library EXE outside your game, for example in `C:\Tools\A
 
 ## Reopen or quit
 
-Click the Art Library tray icon to reopen the gallery. Right-click for the running version, **Check for updates**, **Quit Art Library** or **Force Quit**. Force quitting can interrupt unfinished work.
+Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit.
+
+In v1.0.4, **Quit Art Library** stops the service without confirmation and can interrupt unfinished work. If an update is installing, wait for it to finish before quitting. Open tabs show **Art Library has stopped**. You can close them or leave them open to reconnect automatically when you run the same installation again at the same address.
 
 The service normally stops 15 seconds after you close the last gallery tab. Reopening cancels shutdown. Active server requests can finish, but the browser renders shared thumbnails and queues imports. Leave the tab open until those jobs finish.
 

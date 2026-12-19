@@ -4,6 +4,7 @@ import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {teamModel,mediaPath} from './downloads.js';
 import {parseFBX} from './fbx.js';
+import {disconnected} from './lifetime.js';
 
 // Parse only self-contained GLBs. No model may fetch a path or URL of its own.
 const loading = new THREE.LoadingManager();
@@ -323,7 +324,7 @@ const visible = new IntersectionObserver(entries => {
     if (!isIntersecting) continue;
     visible.unobserve(target);
     enqueue(async () => {
-      if (!target.isConnected) return;
+      if (!target.isConnected || disconnected) return;
       target.src = await renderTile(target.item);
     }).catch(error => {
       console.warn('Thumbnail unavailable', error.message);
@@ -350,6 +351,7 @@ function playback(panel, current, draw) {
   let action,frame,last;
   function pause() {cancelAnimationFrame(frame);frame=0;play.textContent='Play'}
   function update(now) {
+    if (disconnected) return pause();
     mixer.update(Math.min(.1,(now-last)/1000));last=now;
     seek.value=action.time;draw();
     frame=requestAnimationFrame(update);

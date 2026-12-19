@@ -1,6 +1,6 @@
 import {sharedModelTile} from './models.js';
 import {mediaPath} from './downloads.js';
-import {beginWork} from './lifetime.js';
+import {beginWork,disconnected} from './lifetime.js';
 
 async function render(row,output) {
   if (row.format==='GLB'||row.format==='FBX') {
@@ -32,7 +32,7 @@ export const previewStatus=tab=>status.get(tab)||'Checking for changes…';
 // Keep one renderer and at most one generated file in flight. Never select another tab.
 export function publisher(get,toast) {
   let working=false,again=false;
-  const enabled=tab=>get()?.tabs.some(t=>t.tab===tab && t.kind==='local' && t.sharedPreviews);
+  const enabled=tab=>!disconnected && get()?.tabs.some(t=>t.tab===tab && t.kind==='local' && t.sharedPreviews);
   async function send(tab,scope='',name='',body=null) {
     const params=new URLSearchParams({tab,scope,name});
     const response=await fetch((name?'/api/preview?':'/api/previews?')+params,{
@@ -74,6 +74,7 @@ export function publisher(get,toast) {
     status.set(tab,text);
   }
   async function run() {
+    if(disconnected)return;
     if(working){again=true;return}
     working=true;
     try {

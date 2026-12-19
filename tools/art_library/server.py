@@ -71,6 +71,8 @@ class LocalServer(ThreadingHTTPServer):
             raise
         self.address = f"127.0.0.1:{self.server_port}"
         self.url = "http://" + self.address
+        self.session = dict(root=self.identity, profile=installation(self.libraries.profile.parent),
+                            instance=secrets.token_hex(16))
 
     def server_close(self):
         if hasattr(self,"libraries"):
@@ -159,6 +161,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"error": "Use the local Art Library address."}, 403)
         url = urlsplit(self.path)
         args = parse_qs(url.query)
+        # A disconnected tab must never keep a different service on this port alive.
+        if self.command == "GET" and url.path == "/api/session":
+            return self.json(srv.session)
         srv.last_seen = time.monotonic()
         hub = srv.libraries
         key = args.get("tab", ["local"])[0]
@@ -304,13 +309,13 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/library":
             view = hub.view(key) if "tab" in args else hub.startup()
             if view is None:
-                return self.json(dict(token=srv.token,tabs=hub.tabs(),empty=True,cacheMB=hub.cache_mb))
+                return self.json(dict(token=srv.token,session=srv.session,tabs=hub.tabs(),empty=True,cacheMB=hub.cache_mb))
             snapshot = view.snapshot("refresh" in args)
             tabs=hub.tabs()
             signature=hashlib.sha256(json.dumps([tabs,snapshot["project"],hub.cache_mb]).encode()).hexdigest()[:16]
             tag = '"'+view.scope+'-'+snapshot["revision"]+'-'+signature+'"'
             if not self.cached(tag):
-                self.json(dict(snapshot, token=srv.token, tabs=tabs, cacheMB=hub.cache_mb), tag=tag if view.catalog else None)
+                self.json(dict(snapshot, token=srv.token, session=srv.session, tabs=tabs, cacheMB=hub.cache_mb), tag=tag if view.catalog else None)
             return
         elif url.path == "/api/details":
             view=hub.view(key,scope)
@@ -424,18 +429,27 @@ def main():
             profile = args.profile or default_profile(root)
             slot = profile / ("browser-" + installation(root) + "-" + updates.VERSION + ".lock")
             find = lambda number: existing_browser_server(root, number, profile)
-            publish = stack.enter_context(lifetime.browser_slot(slot, find))
-            if not publish:
+            owner = stack.enter_context(lifetime.browser_slot(slot, find))
+            if not owner:
                 return
-        try:
-            listener = LocalServer(root, port, profile=args.profile)
-        except OSError as error:
-            if not browser_mode or error.errno not in (errno.EADDRINUSE, 10048):
-                raise
-            existing = find(port)
-            if existing:
-                webbrowser.open(existing)
-                return
+            publish, previous = owner
+        # A stopped tab can reconnect only on its original loopback address.
+        ports = [port]
+        if browser_mode and args.port is None and previous and previous != port:
+            ports.insert(0, previous)
+        for number in ports:
+            try:
+                listener = LocalServer(root, number, profile=args.profile)
+                break
+            except OSError as error:
+                if not browser_mode or error.errno not in (errno.EADDRINUSE, 10048):
+                    raise
+                if number == port:
+                    existing = find(port)
+                    if existing:
+                        webbrowser.open(existing)
+                        return
+        else:
             listener = LocalServer(root, 0, profile=args.profile)
         server = stack.enter_context(listener)
         if managed:

@@ -81,8 +81,15 @@ def browser_slot(path, find):
                         return
                 time.sleep(.1)
             else:
-                handle.truncate(0)
-                yield lambda port: handle.write(str(port).encode("ascii"))
+                handle.seek(0)
+                previous = handle.read(5).strip()
+                preferred = int(previous) if previous.isdigit() and 1024 <= int(previous) <= 65535 else None
+
+                def publish(port):
+                    handle.truncate(0)
+                    handle.write(str(port).encode("ascii"))
+
+                yield publish, preferred
                 return
         raise RuntimeError("Art Library is still starting or shutting down. Try again shortly.")
 
@@ -94,12 +101,10 @@ def tray_command(server, command):
                 return "updating" if server.installing else None
             server.pages.reopening()
         webbrowser.open(server.url + ("/#updates" if command == "updates" else "/"))
-    elif command in ("quit", "force"):
+    elif command == "quit":
         with server.activity:
             if server.installing:
                 return "updating"
-            if command == "quit" and (server.posts or server.pages.busy()):
-                return "busy"
             server.stopping = True
 
 

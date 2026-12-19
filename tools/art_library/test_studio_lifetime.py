@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import call, patch
 
-from lifetime import Pages, tray_command
+from lifetime import Pages, browser_slot, tray_command
 import server
 
 
@@ -42,22 +42,23 @@ class LifetimeTests(unittest.TestCase):
         self.assertFalse(tabs.expired(185))
         self.assertTrue(tabs.expired(200))
 
-    def test_tray_reopens_current_server_and_protects_work(self):
+    def test_tray_reopens_current_server_and_quits_even_when_busy(self):
         app = self.service()
         with patch("webbrowser.open") as launch:
             tray_command(app, "open")
             tray_command(app, "updates")
             self.assertEqual(launch.call_args_list, [call(app.url+"/"),call(app.url+"/#updates")])
-        app.posts = 1
-        self.assertEqual(tray_command(app, "quit"), "busy")
-        app.posts = 0
-        app.pages.report("a"*32, 1, "busy", 1)
-        self.assertEqual(tray_command(app, "quit"), "busy")
         app.installing = True
-        self.assertEqual(tray_command(app, "force"), "updating")
+        self.assertEqual(tray_command(app, "quit"), "updating")
         self.assertFalse(app.stopping)
         app.installing = False
-        tray_command(app, "force")
+        app.posts = app.requests = 1
+        app.pages.report("a"*32, 1, "busy", time.monotonic())
+        thread = threading.Thread(target=app.run,args=(1800,),daemon=True)
+        thread.start()
+        self.assertIsNone(tray_command(app, "quit"))
+        thread.join(2)
+        self.assertFalse(thread.is_alive())
         self.assertTrue(app.stopping)
 
     def test_close_requires_token_and_waits_for_active_requests(self):
@@ -113,3 +114,14 @@ class LifetimeTests(unittest.TestCase):
         self.assertFalse(first.is_alive())
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",port))
+
+    def test_port_survives_relaunch_and_can_be_replaced(self):
+        path = self.profile/"browser.lock"
+        with browser_slot(path, None) as (publish, previous):
+            self.assertIsNone(previous)
+            publish(51234)
+        with browser_slot(path, None) as (publish, previous):
+            self.assertEqual(previous, 51234)
+            publish(8767)
+        with browser_slot(path, None) as (_, previous):
+            self.assertEqual(previous, 8767)

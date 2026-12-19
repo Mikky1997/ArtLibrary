@@ -10,7 +10,7 @@ import {sharing,fillFolders,getLibrary} from './share.js';
 import {importEditor} from './edit.js';
 import {fileActions} from './actions.js';
 import {startupUpdates} from './updates.js';
-import {trackPage,beginWork} from './lifetime.js';
+import {trackPage,beginWork,disconnected} from './lifetime.js';
 
 const $ = selector => document.querySelector(selector);
 const icons = {ArrowLeft, ChevronRight, FileSearch, FolderOpen, FolderPlus, Layers, LayoutGrid, List, Maximize2, Minus,
@@ -492,6 +492,7 @@ function draw(resetScroll=false) {
 }
 
 async function post(path,query={},data='{}',headers={}) {
+  if(disconnected)throw Error('Art Library has stopped.');
   const selectedTab=library;
   const response=await fetch('/api/'+path+'?'+new URLSearchParams({...query,
     tab:selectedTab.tab,scope:selectedTab.scope||''}),{
@@ -559,7 +560,7 @@ async function refresh(force=false,after) {
   const current=++sequence;
   try {
     const data=await getLibrary(library.tab,force,force?null:library.tag);
-    if(!data||current!==sequence)return;
+    if(!data||current!==sequence||disconnected||data.token!==library.token)return;
     render(data,library.empty&&!data.empty);
     if(after)after();
     else draw();
@@ -706,7 +707,7 @@ window.addEventListener('resize',()=>{if(library)shares.tabs(library)});
 async function start() {
   try {
     const data=await getLibrary('');
-    trackPage(data.token);
+    trackPage(data);
     render(data,true);draw();
     startupUpdates($,post,toast);
     if(!data.empty)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});

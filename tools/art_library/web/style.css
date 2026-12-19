@@ -169,6 +169,12 @@ nav span {min-width:0;overflow-wrap:anywhere}
 #expandedHeading strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 dialog {padding:24px;background:#242424;border:1px solid #424242;border-radius:16px;color:var(--text);box-shadow:0 32px 70px #0006;width:min(420px,92vw)}
 dialog::backdrop {background:#000a}
+#stoppedDialog {text-align:center;border:0;outline:0;box-shadow:none;background:var(--canvas);padding:24px 12px}
+#stoppedDialog::backdrop {background:var(--canvas)}
+#stoppedDialog .brand {margin:0 auto 20px;width:52px;height:52px;border-radius:14px;background:var(--blue);color:white}
+#stoppedDialog .brand svg {width:32px;height:32px}
+#stoppedHeading {font-size:clamp(21px,5vw,26px);line-height:1.25}
+#stoppedMessage {margin-top:12px;color:#c2c2c2;line-height:1.65;font-size:15px}
 form {display:grid;gap:15px}
 form h2 {font-size:19px}
 form label {display:grid;gap:8px}

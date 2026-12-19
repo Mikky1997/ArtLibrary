@@ -44,9 +44,9 @@ Use **+ Add library** to open more projects. Drag tabs to reorder them or use **
 
 ## Windows tray and updates
 
-Click the Art Library tray icon to reopen the gallery. Right-click for the running version, **Check for updates**, **Quit Art Library** or **Force Quit**. Reopening the same installation reuses its background service.
+Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit. Closing the last gallery tab normally stops the service after 15 seconds. Reopen it during that time to keep the session running.
 
-Close the last gallery tab to stop the service after 15 seconds. Let imports and shared thumbnail generation finish first.
+**In v1.0.4**, the tray has one **Quit Art Library** command. It stops the service without confirmation, so let imports and thumbnail generation finish first. Open tabs show **Art Library has stopped** and reconnect automatically when you reopen the same installation at the same address.
 
 When a new release is available, choose **Update now** or **Keep this version**. Click **Art Library** in the gallery to check manually or turn off startup checks.
 
@@ -136,7 +136,7 @@ pwsh -File tools/art_library/build.ps1
 .art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
 ```
 
-Double-click `.art-cache\gallery\release\ArtLibrary-1.0.3.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
+Double-click `.art-cache\gallery\release\ArtLibrary-1.0.4.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
 
 ## Development
 
@@ -156,7 +156,7 @@ After building and packaging, run these checks with Microsoft Edge installed. Th
 node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.3.exe"
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.4.exe"
 ```
 
 The packaged release check also launches the Windows window offscreen and verifies shutdown. The updater test builds a disposable older launcher and upgrades it using your locally built EXE. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
