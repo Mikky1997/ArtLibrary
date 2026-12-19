@@ -22,6 +22,8 @@ function icon(symbol, cls) {
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceWith(icon(icons[el.dataset.icon]));
 function tag(type, cls, text) {
   const el = document.createElement(type);
+  // Browsers can expose a dragged preview as a file, including generated model thumbnails.
+  if (type==='img') el.draggable=false;
   if (cls) el.className = cls;
   if (text != null) el.textContent = text;
   return el;
@@ -642,23 +644,26 @@ $('#importForm').onsubmit=async e=>{
     controls.forEach(el=>el.disabled=false);
   }
 };
+function isImportDrag(transfer) {
+  return transfer.types.includes('Files') && !transfer.types.includes('application/x-library-tab')
+    && !document.querySelector('dialog[open]');
+}
 window.ondragover=e=>{
   e.preventDefault();
-  if (e.dataTransfer.types.includes('application/x-library-tab'))return;
-  if (library && !library.empty && !peer && !document.querySelector('dialog[open]')) $('.library').classList.add('drag');
+  if (library && !library.empty && !peer && isImportDrag(e.dataTransfer)) $('.library').classList.add('drag');
 };
 window.ondragleave=e=>{if (!e.relatedTarget) $('.library').classList.remove('drag')};
 window.ondrop=async e=>{
   e.preventDefault();
   $('.library').classList.remove('drag');
-  if (e.dataTransfer.types.includes('application/x-library-tab') || document.querySelector('dialog[open]')) return;
+  if (!isImportDrag(e.dataTransfer)) return;
   if (peer) return toast('Switch to a local library to import.');
   if(!library||library.empty||loading)return toast('Open a folder before importing.');
   const drop=e.target.closest('nav button[data-category]');
   const scope=library.scope;
   try {
     const items=await dropItems(e.dataTransfer);
-    if(scope===library.scope)openImport(items,drop?.dataset);
+    if(items.length && scope===library.scope)openImport(items,drop?.dataset);
   }
   catch(err) {toast(err.message)}
 };
