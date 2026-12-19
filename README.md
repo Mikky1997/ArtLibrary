@@ -1,60 +1,114 @@
-# Art Library
+<h1 align="center">Art Library</h1>
 
-**Keep multiple local projects and GitHub repositories open in tabs.** Browse a teammate’s 3D models alongside your own game, play an animation and copy the model you want with its textures. You can preview individual assets without cloning the repository.
+<p align="center">
+  <strong>Browse game assets across local projects and GitHub.</strong><br>
+  Preview models without downloading the whole repository.<br>
+  Download only the assets you want to keep, textures included.
+</p>
 
-**[Download for Windows x64](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip)**  ·  [Try the six demo robots](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip)  ·  [User guide](tools/art_library/START.md)  ·  [Release notes](https://github.com/Mikky1997/ArtLibrary/releases/latest)
+<p align="center">
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip"><strong>Download for Windows x64</strong></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
+  &nbsp; · &nbsp;
+  <a href="tools/art_library/START.md">User&nbsp;guide</a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest">Release&nbsp;notes</a>
+</p>
 
-![Art Library with two local project tabs, two GitHub tabs and an interactive preview of Comet](docs/screenshots/gallery.png)
+[![Starport’s six companion robots in the gallery, with Comet selected in the 3D viewer and four project tabs open](docs/screenshots/gallery.png)](docs/screenshots/gallery.png)
 
-## Switch between projects with one click
+<p align="center">
+  <a href="#open-a-project">Local&nbsp;folders</a> &nbsp; · &nbsp;
+  <a href="#browse-github-without-cloning">GitHub&nbsp;previews</a> &nbsp; · &nbsp;
+  <a href="#copy-an-asset-between-projects">Copy&nbsp;assets</a> &nbsp; · &nbsp;
+  <a href="#see-which-godot-scenes-use-a-model">Godot&nbsp;scenes</a> &nbsp; · &nbsp;
+  <a href="#inspect-a-model-piece-by-piece">Model&nbsp;parts</a>
+</p>
 
-![Starport and Orbit are local. CrewArt and Props are on GitHub. The lock shows CrewArt is read-only.](docs/screenshots/tabs.png)
+## Open a project
 
-In this demo, **Starport** and **Orbit** are local projects. **CrewArt** and **Props** are example GitHub repositories. The lock on **CrewArt** means you can preview and copy its art while the originals stay read-only.
+1. Extract the [Windows ZIP](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip) outside your game folder. Double-click **Open Studio.exe** to launch Art Library in your browser.
+2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
+3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
-1. Select **+ Add library** for each project. Choose **Open local folder** or **Add GitHub repository**. Mix both kinds in the same window.
-2. Switch to a teammate’s tab and click a model to load its interactive preview on demand.
-3. Choose **Copy to library**, pick a writable destination such as **Orbit**, and select a folder. You now have an independent copy.
+Art Library follows changes on disk. Drop new artwork into an existing folder and it appears in the gallery. If you send a file to Trash in the app, you can choose **Undo**.
 
-![Add library offers Open local folder and Add GitHub repository](docs/screenshots/add-library.png)
+Use **+ Add library** to open more projects. Drag tabs to reorder them or use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing a tab leaves its files in place.
 
-Drag tabs to reorder them. Use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing one leaves the files in place.
+<p align="center">
+  <img src="docs/screenshots/add-library.png" alt="Add library offers Open local folder and Add GitHub repository" width="440">
+</p>
 
-## Get started on Windows
+> **Try it with six animated robots.** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip) separately, open the **Starport** folder, then select **Companions → Comet**. Play **Hover**, drag to rotate and scroll to zoom.
 
-1. Extract the Windows ZIP anywhere convenient, such as `C:\Tools\Art Library`. Keep it outside your game project.
-2. Double-click **Open Studio.exe**. The app runs on your PC and opens in your browser.
-3. Choose **Open local folder** and select an art folder or project. Art Library detects `assets` or `Assets`. Clear the checkbox to browse the selected folder itself.
+## Browse GitHub without cloning
 
-Local browsing works offline without an account, game engine, Python or Node.js. Use a modern browser with WebGL 2 for 3D. The Windows build is unsigned. Run the launcher again after restarting your PC or after the local service shuts down.
+Imagine your team’s artist shares a repository with 200 characters. **Preview three, play their animations and save just one to your game.** You can do the same with a friend’s shared collection or one of your older projects.
 
-**Want to try it first?** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip) separately. Open the **Starport** folder, select **Companions → Comet**, then play **Hover**. The demo includes six animated GLBs and three sample Godot scenes.
+<p align="center">
+  <img src="docs/screenshots/tabs.png" alt="Starport and Orbit are local folders. CrewArt and Props are GitHub repositories. CrewArt has a read-only lock.">
+</p>
 
-## Look inside a model
+1. Select **+ Add library → Add GitHub repository** and paste the repository URL. Sign in with an account that can read it.
+2. Choose a folder on the default branch, such as `Game/Art`, or leave the path blank to browse the whole repository.
+3. Browse folders and shared thumbnails. Click a model to load its interactive preview and required files into memory. Only **Copy to library** saves a copy in your project.
 
-Does the helmet come off? Expand a GLB or FBX, open **Parts → Groups**, and select the helmet. Comet has 45 parts, including 12 in the helmet alone. Search for a mesh or use the arrow keys to step through the results. The original file stays intact.
+The lock on **CrewArt** means you have read access. You can still preview a model and copy it into **Orbit** without changing the artist’s original.
 
-| Explore the seven groups | Inspect the helmet |
+## Copy an asset between projects
+
+Select **Copy to library**, choose a destination and folder, then check the path and click **Copy**. Art Library copies the whole model with its required textures, or a supported effect with its companion files. The copy is independent. Existing files are never overwritten.
+
+| Where you want the asset | How to put it there |
 | --- | --- |
-| [![Comet and seven groups of parts](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![The isolated helmet and its twelve meshes](docs/screenshots/helmet.png)](docs/screenshots/helmet.png) |
+| **A local project** | Open a writable folder in another tab and select it as the destination. |
+| **Another GitHub repository** | With Write access, use **Link checkout** to connect its matching local Git folder. Copy there, then commit and push with your usual Git tools. |
 
-The viewer uses the objects and groups in the file. A merged mesh stays together.
+<details>
+<summary><strong>GitHub access, shared thumbnails and file limits</strong></summary>
 
-## Keep the folders you already use
+GitHub sign-in uses Git for Windows with Git Credential Manager. Choosing a folder filters the gallery. GitHub permissions still apply to the whole repository.
 
-- **Find a version.** Compare thumbnails, check triangle counts and materials, inspect textures, or play embedded animation clips. Browse concept art, listen to sound effects and music, and watch recorded effect previews in the same gallery.
-- **Organize your artwork.** Drop files into a folder or create one in File Explorer. The gallery follows changes on disk. Moving a file to Trash in the app offers Undo.
-- **Choose what to display.** Open a repository you can access and point the gallery at its art folder. A teammate can share thumbnails so you can browse before opening a model.
+Artists can enable [Share thumbnails](tools/art_library/START.md#share-thumbnails) and commit the generated previews. Teammates can then browse the collection before opening any models.
 
-GitHub tabs use Git for Windows with Git Credential Manager for sign-in. The folder selection filters the view. GitHub permissions apply to the whole repository. Art Library leaves commits and pushes to you. See the [GitHub guide](tools/art_library/START.md#add-github-only-if-you-want-it) for shared thumbnails, file limits and Git LFS.
+Remote previews support regular Git files up to 100 MiB each. A copy including dependencies can be up to 256 MiB. For Git LFS, fetch the files with Git LFS and open the local checkout. See the [GitHub guide](tools/art_library/START.md#add-github-only-if-you-want-it).
 
-## Check before you move a Godot asset
+</details>
 
-Click **In Game · 3** on Comet to see the three scenes that use it. Expand a scene to trace the reference. Art Library blocks moves and deletions of referenced assets inside the app and updates the index as you save.
+## See which Godot scenes use a model
 
-![Where Used shows the exact reference in Hangar and links to Launch Pad and Workshop](docs/screenshots/usage.png)
+Before replacing Comet, open the local **Starport** project and click **In Game · 3**. The **Where Used** panel lists **Hangar**, **Launch Pad** and **Workshop**. Expand Hangar to see the reference to Comet on line 5.
 
-The check covers saved references. Unsaved work and some paths built at runtime can escape detection. Changes made in File Explorer bypass the checks.
+<p align="center">
+  <img src="docs/screenshots/usage.png" alt="Where Used shows Comet in three saved scenes, with scenes/Hangar.tscn expanded to line 5">
+</p>
+
+Art Library scans saved Godot scenes and resources in the background, follows indirect references and updates the results as you save. It blocks moves and deletions of referenced assets inside the app.
+
+**Save before checking.** Unsaved changes and some paths built at runtime can escape detection. File Explorer bypasses these safeguards.
+
+## Inspect a model piece by piece
+
+Expand Comet and choose **Parts → Groups → Helmet**. You can inspect the helmet’s 12 pieces, right down to the visor and individual lights, then switch back to the full robot.
+
+| Comet · 45 parts in 7 groups | Helmet · 12 individual parts |
+| :---: | :---: |
+| [![Comet beside a list of seven groups including the helmet, antenna kit and power pack](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Comet’s isolated helmet with thumbnails of the shell, visor, lights and other pieces](docs/screenshots/helmet.png)](docs/screenshots/helmet.png) |
+
+Search for a mesh or use the arrow keys to step through parts. The viewer uses the objects and groups stored in a GLB or FBX. A merged mesh stays together.
+
+## How teams use Art Library
+
+| Who | What they can do |
+| --- | --- |
+| **Solo developers** | Find a prop from an older game and copy it into a new project with its textures. |
+| **Artists** | Share a collection through GitHub so teammates can review models and animations as they work. |
+| **Level designers** | Trace a prop back to the saved Godot scenes that use it before changing the level. |
+| **Technical artists** | Compare triangle counts and materials, inspect textures and isolate individual meshes. |
+| **Audio and effects designers** | Listen to music and sound effects or watch recorded effect previews alongside concept art and models. |
+
+**Windows requirements** · 64-bit Windows and a modern browser with WebGL 2 for 3D. Local browsing works offline without an account, game engine, Python or Node.js. The launcher is unsigned. Run it again after a restart or when the local service shuts down.
 
 ---
 
