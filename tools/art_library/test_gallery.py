@@ -19,7 +19,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parents[2]
 EDGE = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
 OUT = ROOT / ".art-cache/gallery/check"
-APP = Path(".art-cache/gallery/release/Open Studio.exe")
+from updates import VERSION, asset_name
+APP = Path(".art-cache/gallery/release")/asset_name(VERSION)
 
 
 def prepare(temp):

@@ -1,24 +1,18 @@
 """Release fixtures only. Never install an external binary or contact an account."""
 import hashlib
-import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-import zipfile
 
 import updates
 
 
 def release(version="2.0.0", content=b"MZ-test-only"):
-    stream=io.BytesIO()
-    with zipfile.ZipFile(stream,"w") as package:
-        package.writestr(updates.LAUNCHER,content)
-        package.writestr("../ignore.txt",b"never extract")
-    data=stream.getvalue()
+    data=content
     item=updates.Release(version,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
-    asset=dict(name=updates.ASSET,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
+    asset=dict(name=updates.asset_name(version),state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
     return dict(tag_name="v"+version,draft=False,prerelease=False,assets=[asset]),data
 
 
@@ -64,7 +58,7 @@ class UpdateTests(unittest.TestCase):
 
     def test_reject_changed_offer_bad_metadata_and_corrupt_bytes(self):
         meta,data=release()
-        for change in (dict(browser_download_url="https://example.invalid/app.zip"),
+        for change in (dict(browser_download_url="https://example.invalid/app.exe"),
                        dict(size=updates.LIMIT+1),dict(digest=None)):
             self.fetch.return_value=json.dumps(dict(meta,assets=[dict(meta["assets"][0],**change)]))
             with self.assertRaises(ValueError):
@@ -91,7 +85,7 @@ class UpdateTests(unittest.TestCase):
             self.app.request("install","2.0.0")
             self.assertEqual(self.exe.read_bytes(),b"MZ-test-only")
             self.assertEqual(self.app.previous.read_bytes(),b"old")
-            self.assertFalse((self.root/"ignore.txt").exists())
+            self.assertEqual(self.exe.read_bytes(),b"MZ-test-only")
             launch.return_value.poll.return_value=1
             updates.restart(self.exe,self.app.previous,[],0,"unused","2.0.0")
             self.assertEqual(self.exe.read_bytes(),b"old")

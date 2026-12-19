@@ -1,5 +1,6 @@
 import {sharedModelTile} from './models.js';
 import {mediaPath} from './downloads.js';
+import {beginWork} from './lifetime.js';
 
 async function render(row,output) {
   if (row.format==='GLB'||row.format==='FBX') {
@@ -43,6 +44,11 @@ export function publisher(get,toast) {
   }
   async function generate(tab) {
     const {scope,pending,total}=await send(tab);
+    const finish=pending.length?beginWork():null;
+    try {await renderBatch(tab,scope,pending,total)}
+    finally {finish?.()}
+  }
+  async function renderBatch(tab,scope,pending,total) {
     const previous=status.get(tab);
     let done=total-pending.length, failed=0;
     for(const {row,output} of pending) {

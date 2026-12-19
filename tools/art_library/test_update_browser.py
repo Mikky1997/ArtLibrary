@@ -1,4 +1,4 @@
-"""Exercise an in-place Windows update with a disposable older launcher and a local ZIP."""
+"""Exercise an in-place Windows update with a disposable older launcher and a local EXE."""
 import argparse
 import hashlib
 import json
@@ -8,11 +8,10 @@ import subprocess
 import tempfile
 import time
 from urllib.request import urlopen
-import zipfile
 
 from playwright.sync_api import expect, sync_playwright
 from test_gallery import ROOT, EDGE, OUT
-from updates import VERSION, LAUNCHER
+from updates import VERSION, asset_name
 
 
 # This entry point is compiled only in a temporary folder. Neither the test launcher
@@ -30,7 +29,7 @@ def fixture(url, limit, timeout):
         return (base/"release.json").read_bytes()
     if (base/"corrupt").exists():
         return b"broken"
-    return (base/"release.zip").read_bytes()
+    return (base/"release.exe").read_bytes()
 updates.fetch=fixture
 sys.exit(server.main())
 """
@@ -48,10 +47,10 @@ def exercise(temp, package):
     exe=temp/"Open Studio.exe"
     original=exe.read_bytes()
     data=package.read_bytes()
-    (temp/"release.zip").write_bytes(data)
-    from updates import ASSET, Release
+    (temp/"release.exe").write_bytes(data)
+    from updates import Release
     item=Release(VERSION,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
-    asset=dict(name=ASSET,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
+    asset=dict(name=asset_name(VERSION),state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
     (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[asset])))
     profile=temp/"settings"
     profile.mkdir()
@@ -64,7 +63,7 @@ def exercise(temp, package):
         port=sock.getsockname()[1]
     url=f"http://127.0.0.1:{port}"
     (temp/"offline").touch()
-    process=subprocess.Popen([exe,"--no-open","--profile",profile,"--port",str(port),"--idle-seconds","8"],
+    process=subprocess.Popen([exe,"--no-open","--resume-browser","--no-tray","--profile",profile,"--port",str(port),"--idle-seconds","8"],
                              cwd=temp,creationflags=subprocess.CREATE_NO_WINDOW)
     try:
         for _ in range(120):
@@ -84,7 +83,8 @@ def exercise(temp, package):
             expect(page.locator(".libraryTab")).to_have_text("My characters")
             expect(manual).to_be_enabled()
             expect(dialog).to_be_hidden()
-            manual.click()
+            page.goto(url+"/#updates")
+            page.reload()
             expect(dialog).to_contain_text("Could not check")
             page.locator("#keepVersion").click()
             (temp/"offline").unlink()
@@ -113,8 +113,9 @@ def exercise(temp, package):
             expect(page.locator(".libraryTab")).to_have_text("My characters")
             expect(dialog).to_be_hidden()
             browser.close()
-        with zipfile.ZipFile(package) as z:
-            assert exe.read_bytes()==z.read(LAUNCHER)
+        assert exe.read_bytes()==data
+        subprocess.run([exe,"--verify-update",VERSION],cwd=temp,check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW,timeout=45)
         assert next(temp.glob(".art-library-update-*/*.previous")).read_bytes()==original
         assert json.loads((profile/"tabs.json").read_text())==tabs
         assert not list(art.iterdir())
@@ -131,6 +132,6 @@ def exercise(temp, package):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("zip",type=Path)
+    parser.add_argument("exe",type=Path)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
-        exercise(Path(temp),parser.parse_args().zip.resolve())
+        exercise(Path(temp),parser.parse_args().exe.resolve())

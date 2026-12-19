@@ -23,20 +23,36 @@ try {
     Invoke-CheckedTool npm.cmd @('run','build')
 
     & (Join-Path $PSScriptRoot 'desktop.ps1') -Cache $cache
+    $version = & $python -B -c "from updates import VERSION; print(VERSION)"
+    if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version' }
+    $name = "ArtLibrary-$version"
+    $numbers = $version.Replace('.',',') + ',0'
+    $metadata = Join-Path $cache 'version-info.txt'
+    @"
+VSVersionInfo(
+ ffi=FixedFileInfo(filevers=($numbers),prodvers=($numbers),mask=63,flags=0,OS=0x40004,fileType=1,subtype=0,date=(0,0)),
+ kids=[StringFileInfo([StringTable('040904B0',[
+   StringStruct('FileDescription','Art Library $version'),
+   StringStruct('FileVersion','$version'),
+   StringStruct('ProductName','Art Library'),
+   StringStruct('ProductVersion','$version'),
+   StringStruct('OriginalFilename','$name.exe')])]),
+   VarFileInfo([VarStruct('Translation',[1033,1200])])])
+"@ | Set-Content -LiteralPath $metadata -Encoding utf8NoBOM
     $desktop = Join-Path $cache 'desktop'
     $three = Get-Content -LiteralPath 'node_modules\three\LICENSE' -Raw -Encoding UTF8
     $mesh = $three.Replace('2010-2025 three.js authors', '2016-2024 Arseny Kapoulkine')
     $lucide = Get-Content -LiteralPath 'node_modules\lucide\LICENSE' -Raw -Encoding UTF8
     Set-Content -LiteralPath 'dist\notices.txt' -Value @($three,$mesh,$lucide) -Encoding UTF8
     Invoke-CheckedTool $python @('-m','PyInstaller','--noconfirm','--onefile','--windowed',
-        '--name','Open Studio','--icon',(Join-Path $cache 'library.ico'),
+        '--name',$name,'--version-file',$metadata,'--icon',(Join-Path $cache 'library.ico'),
         '--add-data',($desktop+';desktop'),
         '--add-data',((Join-Path $PSScriptRoot 'web\index.html')+';web'),
         '--add-data',((Join-Path $PSScriptRoot 'web\style.css')+';web'),
         '--add-data',((Join-Path $PSScriptRoot 'dist')+';dist'),
         '--copy-metadata','pillow','--specpath',$cache,'--workpath',(Join-Path $cache 'build'),
         '--distpath',$output,'--log-level','WARN',(Join-Path $PSScriptRoot 'server.py'))
-    Write-Output (Join-Path $output 'Open Studio.exe')
+    Write-Output (Join-Path $output "$name.exe")
 }
 finally {
     Pop-Location

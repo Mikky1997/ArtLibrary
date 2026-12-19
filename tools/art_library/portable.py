@@ -1,32 +1,35 @@
-"""Package only the verified launcher, public instructions and no artist data."""
+"""Verify and stage the single Windows launcher without shipping any adjacent files."""
 import argparse
+import hashlib
 from pathlib import Path
-import zipfile
+import shutil
+import subprocess
+import tempfile
+from updates import VERSION, asset_name
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-GAME = (ROOT/"project.godot").exists()
 RELEASE = ROOT/".art-cache/gallery/release"
 
 
 def package(exe, output):
     output.mkdir(parents=True,exist_ok=True)
-    dest=output/"Art Library.zip"
-    with zipfile.ZipFile(dest,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=1) as package:
-        package.write(exe,"Art Library/Open Studio.exe")
-        package.write(ROOT/("tools/art_library/AGENTS.md" if GAME else "AGENTS.md"),"Art Library/AGENTS.md")
-        instructions=(ROOT/"tools/art_library/START.md").read_text(encoding="utf-8")
-        package.writestr("Art Library/START HERE.md",instructions)
-    with zipfile.ZipFile(dest) as archive:
-        if len(archive.namelist())!=3 or archive.testzip():
-            raise ValueError("Package integrity check failed.")
+    dest=output/asset_name(VERSION)
+    with tempfile.TemporaryDirectory(dir=output) as folder:
+        candidate=Path(folder)/dest.name
+        shutil.copyfile(exe,candidate)
+        subprocess.run([candidate.resolve(),"--verify-update",VERSION],cwd=folder,
+                       check=True,timeout=45,creationflags=subprocess.CREATE_NO_WINDOW)
+        if dest.resolve()!=exe.resolve():
+            candidate.rename(dest)
     return dest
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--exe",type=Path,default=RELEASE/"Open Studio.exe")
+    parser.add_argument("--exe",type=Path)
     parser.add_argument("--output",type=Path,default=RELEASE)
     args=parser.parse_args()
-    print(package(args.exe,args.output))
+    dest=package(args.exe or args.output/asset_name(VERSION),args.output)
+    print(dest,hashlib.sha256(dest.read_bytes()).hexdigest())

@@ -8,6 +8,9 @@ async function version() {
 export async function startupUpdates($,post,toast) {
   let info;
   try {info=await version()} catch {return}
+  const requested=location.hash==='#updates';
+  if(requested)history.replaceState(null,'',location.pathname+location.search);
+  if(requested && !info.enabled)toast('Update checks are disabled for this session.');
   if(!info.enabled)return;
   const dialog=$('#updateDialog'), title=$('#updateHeading'), label=$('#updateVersion');
   const status=$('#updateStatus'),keep=$('#keepVersion'),install=$('#installUpdate');
@@ -100,6 +103,7 @@ export async function startupUpdates($,post,toast) {
   };
   manual.title='Art Library '+info.version+' · Check for updates';
   manual.onclick=()=>check(false);
-  if(info.automatic)check(true);
+  if(requested)check(false);
+  else if(info.automatic)check(true);
   else manual.disabled=false;
 }

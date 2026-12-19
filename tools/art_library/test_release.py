@@ -1,25 +1,82 @@
-"""Run the universal ZIP from a plain folder and a disposable project without touching the desktop."""
+"""Run the standalone EXE from a plain folder and a disposable project without touching the desktop."""
 import json
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import tempfile
 import time
 from urllib.request import urlopen
-import zipfile
 
 from playwright.sync_api import sync_playwright,expect
 
 from test_gallery import ROOT,EDGE,OUT
 from test_team_browser import animated
+from updates import VERSION, asset_name
 
-APP=Path("Art Library/Open Studio.exe")
+APP=Path("Art Library")/asset_name(VERSION)
+
+
+def copy_launcher(temp):
+    (temp/APP.parent).mkdir()
+    shutil.copyfile(ROOT/".art-cache/gallery/release"/APP.name,temp/APP)
+
+
+def standalone(temp, browser):
+    release=ROOT/".art-cache/gallery/release"
+    exe=temp/asset_name(VERSION)
+    shutil.copyfile(release/exe.name, exe)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1",0))
+        port=s.getsockname()[1]
+    url=f"http://127.0.0.1:{port}"
+    # Exercise the browser service after replacement without any visible UI.
+    proc=subprocess.Popen([exe,"--root",temp,"--profile",temp/"settings","--no-open","--resume-browser","--no-tray",
+                           "--no-updates","--port",str(port),"--idle-seconds","1800"],
+                          creationflags=subprocess.CREATE_NO_WINDOW)
+    context=browser.new_context()
+    try:
+        for _ in range(100):
+            try:
+                with urlopen(url+"/api/version",timeout=1) as response:
+                    assert json.load(response)["version"]==VERSION
+                break
+            except OSError:
+                time.sleep(.15)
+        a,b=context.new_page(),context.new_page()
+        for page in (a,b):
+            page.goto(url)
+            expect(page.locator("#welcome")).to_be_visible()
+        a.close()
+        time.sleep(16)
+        assert proc.poll() is None
+        b.reload()
+        expect(b.locator("#welcome")).to_be_visible()
+        b.close()
+        start=time.monotonic()
+        assert proc.wait(timeout=25)==0
+        elapsed=time.monotonic()-start
+        assert 14 <= elapsed < 25, elapsed
+        exe.rename(temp/"unlocked.exe")
+        print(f"Passed standalone EXE, two tabs, reload, last-tab shutdown in {elapsed:.1f}s and unlocked launcher.")
+    finally:
+        context.close()
+        if proc.poll() is None:
+            proc.terminate()
+            proc.wait(timeout=8)
+
+
+def tray_menu():
+    host=ROOT/".art-cache/gallery/desktop/ArtLibraryWindow.exe"
+    commands="open\nupdates\nquit\nforce\n"
+    result=subprocess.run([host,"--check-tray",VERSION],input=commands,text=True,capture_output=True,
+                          creationflags=subprocess.CREATE_NO_WINDOW,timeout=10,check=True)
+    assert result.stdout==commands, result
+    print("Passed hidden tray menu commands and exit on parent pipe close.")
 
 
 def run(temp,game,browser):
-    with zipfile.ZipFile(ROOT/".art-cache/gallery/release/Art Library.zip") as z:
-        assert set(z.namelist())=={APP.as_posix(),"Art Library/AGENTS.md","Art Library/START HERE.md"}
-        z.extractall(temp)
+    copy_launcher(temp)
     if game:
         (temp/"project.godot").write_text("config_version=5")
         (temp/"assets").mkdir()
@@ -90,9 +147,9 @@ def run(temp,game,browser):
         expect(page.locator("#undoBar")).to_be_hidden()
         expect(page.locator(".tile")).to_have_count(1)
         assert path.is_file()
-        print("Passed ZIP extraction and folder changes", "with Godot and automatic lock, rebuild and unlock" if game else "offline with first-run setup")
+        print("Passed EXE launch and folder changes", "with Godot and automatic lock, rebuild and unlock" if game else "offline with first-run setup")
     except Exception:
-        page.screenshot(path=OUT/"zip-failure.png")
+        page.screenshot(path=OUT/"release-failure.png")
         raise
     finally:
         page.close()
@@ -101,16 +158,18 @@ def run(temp,game,browser):
 
 if __name__=="__main__":
     OUT.mkdir(exist_ok=True,parents=True)
+    tray_menu()
     with sync_playwright() as runner:
         browser=runner.chromium.launch(executable_path=str(EDGE),headless=True,
                                        args=["--enable-unsafe-swiftshader","--disable-extensions"])
+        with tempfile.TemporaryDirectory() as t:
+            standalone(Path(t),browser)
         for game in (False,True):
             with tempfile.TemporaryDirectory() as t:
                 run(Path(t),game,browser)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
             temp=Path(t)
-            with zipfile.ZipFile(ROOT/".art-cache/gallery/release/Art Library.zip") as z:
-                z.extractall(temp)
+            copy_launcher(temp)
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1",0))
                 port=sock.getsockname()[1]

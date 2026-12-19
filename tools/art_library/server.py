@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import errno
 import hashlib
 import threading
@@ -27,9 +28,10 @@ from sharing import copy_local
 import previews
 import transfers
 import updates
+import lifetime
 from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
 from bundles import purpose
-from libraries import Libraries, ReadOnly, absolute, default_assets, installation, picker
+from libraries import Libraries, ReadOnly, absolute, default_assets, default_profile, installation, picker
 
 STATIC = {"/": ("web/index.html", "text/html; charset=utf-8"),
           "/notices": ("dist/notices.txt", "text/plain; charset=utf-8"),
@@ -51,6 +53,9 @@ class LocalServer(ThreadingHTTPServer):
         self.transfers = transfers.Transfers()
         self.updater = None
         self.desktop = False
+        self.pages = None
+        self.stopping = False
+        self.requests = 0
         self.restarting = threading.Event()
         self.activity = threading.Lock()
         self.posts = 0
@@ -71,6 +76,19 @@ class LocalServer(ThreadingHTTPServer):
         if hasattr(self,"libraries"):
             self.libraries.close()
         super().server_close()
+
+    def run(self, idle_seconds):
+        self.timeout = .5
+        while not self.restarting.is_set():
+            with self.activity:
+                now = time.monotonic()
+                closed = self.pages and self.pages.expired(now)
+                idle = idle_seconds and idle_seconds > 0 and now - self.last_seen >= idle_seconds
+                if self.stopping or ((closed or idle) and not self.requests and
+                                    not (self.pages and self.pages.busy())):
+                    self.stopping = True
+                    break
+            self.handle_request()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -150,6 +168,11 @@ class Handler(BaseHTTPRequestHandler):
                     not secrets.compare_digest(self.headers.get("X-Local-Token", ""), srv.token)):
                 return self.json({"error": "Refresh the gallery before importing."}, 403)
             name = args.get("name", [""])[0]
+            if url.path == "/api/page":
+                with srv.activity:
+                    if srv.pages:
+                        srv.pages.report(name, int(args["seq"][0]), args["state"][0], time.monotonic())
+                return self.json({})
             if url.path == "/api/update":
                 if not srv.updater:
                     raise ValueError("Updates are available in the Windows launcher.")
@@ -157,7 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action!="install":
                     return self.json(srv.updater.request(action,name))
                 with srv.activity:
-                    if srv.posts!=1:
+                    if srv.posts!=1 or (srv.pages and srv.pages.busy()):
                         raise ValueError("Wait for the current file operation to finish, then try again.")
                     srv.installing=True
                 try:
@@ -252,10 +275,17 @@ class Handler(BaseHTTPRequestHandler):
                 uid = action(args.get("category", [""])[0], name, data)
                 return self.json({"id": uid}, 201)
         elif url.path in STATIC:
+            if url.path == "/" and srv.pages:
+                with srv.activity:
+                    srv.pages.reopening()
             filename, kind = STATIC[url.path]
             return self.file(HERE / filename, kind)
         elif url.path == "/api/identity":
-            return self.json(dict(root=srv.identity,version=updates.VERSION))
+            with srv.activity:
+                if srv.pages and "reopen" in args:
+                    srv.pages.reopening()
+            return self.json(dict(root=srv.identity,version=updates.VERSION,
+                                  profile=installation(hub.profile.parent)))
         elif url.path == "/api/version":
             return self.json(dict(root=srv.identity,version=updates.VERSION,
                                   automatic=bool(srv.updater and not srv.updater.disabled.exists()),
@@ -310,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.file(path, TYPES[row["format"]], etag)
         self.json({"error": "Item not found."}, 404)
 
-    def do_GET(self):
+    def dispatch(self):
         try:
             with self.server.transfers.track(self.headers.get("X-Download-ID")):
                 self.route()
@@ -329,26 +359,35 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             self.json({"error": "Cannot read or write that location. Check the file and folder permissions."}, 422)
 
-    def do_POST(self):
+    def do_GET(self):
         srv=self.server
+        post = self.command == "POST" and self.path.partition("?")[0] != "/api/page"
         with srv.activity:
-            if srv.installing:
+            if srv.stopping:
+                return self.json({"error":"Art Library is closing."},409)
+            if post and srv.installing:
                 return self.json({"error":"Art Library is updating. Retry after the restart."},409)
-            srv.posts+=1
+            srv.requests += 1
+            srv.posts += post
         try:
-            self.do_GET()
+            self.dispatch()
         finally:
             with srv.activity:
-                srv.posts-=1
+                srv.requests -= 1
+                srv.posts -= post
+
+    do_POST = do_GET
 
 
-def existing_browser_server(root, port):
+def existing_browser_server(root, port, profile=None):
     """Reuse only a matching Art Library installation, never another local service."""
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=1)
     try:
-        conn.request("GET", "/api/identity")
+        conn.request("GET", "/api/identity?reopen=1")
         response = conn.getresponse()
-        if response.status == 200 and json.loads(response.read(1024)) == dict(root=installation(root), version=updates.VERSION):
+        expected = dict(root=installation(root), version=updates.VERSION,
+                        profile=installation(profile or default_profile(root)))
+        if response.status == 200 and json.loads(response.read(1024)) == expected:
             return f"http://127.0.0.1:{port}/"
     except (OSError, ValueError, http.client.HTTPException):
         pass
@@ -366,6 +405,8 @@ def main():
     parser.add_argument("--port",type=int)
     parser.add_argument("--capture", type=Path, help="Capture the offscreen Windows window and exit.")
     parser.add_argument("--no-open", action="store_true", help="Serve the web app without opening a browser.")
+    parser.add_argument("--resume-browser", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--no-tray", action="store_true", help="Run without a Windows notification icon.")
     parser.add_argument("--desktop", action="store_true", help="Use the optional WebView2 window.")
     parser.add_argument("--idle-seconds", type=int, help="Stop the local server when idle.")
     parser.add_argument("--no-updates",action="store_true",help="Disable release checks for this session.")
@@ -377,17 +418,31 @@ def main():
     desktop_mode = (args.desktop or args.capture) and not args.no_open
     browser_mode = not desktop_mode and not args.no_open
     port = args.port if args.port is not None else (0 if desktop_mode else 8767)
-    try:
-        listener = LocalServer(root, port, profile=args.profile)
-    except OSError as error:
-        if not browser_mode or error.errno not in (errno.EADDRINUSE, 10048):
-            raise
-        existing = existing_browser_server(root, port) if not args.profile else None
-        if existing:
-            webbrowser.open(existing)
-            return
-        listener = LocalServer(root, 0, profile=args.profile)
-    with listener as server:
+    managed = browser_mode or (args.no_open and args.resume_browser)
+    with ExitStack() as stack:
+        if managed:
+            profile = args.profile or default_profile(root)
+            slot = profile / ("browser-" + installation(root) + "-" + updates.VERSION + ".lock")
+            find = lambda number: existing_browser_server(root, number, profile)
+            publish = stack.enter_context(lifetime.browser_slot(slot, find))
+            if not publish:
+                return
+        try:
+            listener = LocalServer(root, port, profile=args.profile)
+        except OSError as error:
+            if not browser_mode or error.errno not in (errno.EADDRINUSE, 10048):
+                raise
+            existing = find(port)
+            if existing:
+                webbrowser.open(existing)
+                return
+            listener = LocalServer(root, 0, profile=args.profile)
+        server = stack.enter_context(listener)
+        if managed:
+            server.pages = lifetime.Pages()
+            publish(server.server_port)
+            if FROZEN and os.name == "nt" and not args.no_tray:
+                stack.enter_context(lifetime.tray(server, HERE/"desktop"/"ArtLibraryWindow.exe", updates.VERSION))
         server.desktop=bool(desktop_mode)
         if FROZEN and not args.capture and not args.no_updates:
             server.updater=updates.Updater(Path(sys.executable),server.libraries.profile.parent)
@@ -410,14 +465,13 @@ def main():
             finally:
                 server.shutdown()
                 thread.join()
-        server.timeout=1
-        while not server.restarting.is_set():
-            if (args.idle_seconds and args.idle_seconds>0 and not server.posts and
-                    time.monotonic()-server.last_seen>=args.idle_seconds):
-                break
-            server.handle_request()
+        server.run(args.idle_seconds)
     if server.restarting.is_set():
         command=["--no-open","--root",str(root),"--port",str(server.server_port)]
+        if managed:
+            command.append("--resume-browser")
+        if args.no_tray:
+            command.append("--no-tray")
         if args.profile:
             command.extend(["--profile",str(args.profile.resolve())])
         if args.idle_seconds:

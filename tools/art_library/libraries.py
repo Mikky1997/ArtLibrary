@@ -26,6 +26,10 @@ def installation(root):
     return hashlib.sha256(os.path.normcase(str(root.resolve())).encode()).hexdigest()
 
 
+def default_profile(root):
+    return Path(os.getenv("LOCALAPPDATA", Path.home()))/"Art Library"/installation(root)
+
+
 def default_assets(root):
     if root.is_dir():
         for p in root.iterdir():
@@ -121,7 +125,7 @@ class Libraries:
         self.auth = threading.Lock()
         self.views = {}
         # Keep user-specific checkout paths outside the project and its Git history.
-        profile = profile or Path(os.getenv("LOCALAPPDATA",Path.home()))/"Art Library"/installation(root)
+        profile = profile or default_profile(root)
         # Leave the previous single-folder profile intact, including for an open older window.
         self.profile = profile/"tabs.json"
         source = self.profile if self.profile.is_file() else profile/"libraries.json"

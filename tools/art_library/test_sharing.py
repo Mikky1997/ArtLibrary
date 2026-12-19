@@ -385,7 +385,7 @@ class RepositoryTests(unittest.TestCase):
         port=self.server.server_port
         self.assertIsNone(existing_browser_server(self.root/"other",port))
         with patch("server.webbrowser.open") as launch, patch("sys.argv",[
-                "server.py","--root",str(self.root),"--port",str(port)]):
+                "server.py","--root",str(self.root),"--profile",str(self.root/"profile"),"--port",str(port)]):
             main()
             launch.assert_called_once_with(self.server.url+"/")
         with patch("server.webbrowser.open") as launch, patch("sys.argv",[

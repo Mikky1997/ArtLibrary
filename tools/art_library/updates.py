@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 import hashlib
 import http.client
-import io
 import json
 import os
 from pathlib import Path
@@ -13,15 +12,16 @@ import tempfile
 import threading
 import time
 from urllib.parse import urlsplit
-import zipfile
 
 
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 REPO = "Mikky1997/ArtLibrary"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
-ASSET = "ArtLibrary-Windows-x64.zip"
-LAUNCHER = "Art Library/Open Studio.exe"
 LIMIT = 96 * 1024**2
+
+
+def asset_name(version):
+    return f"ArtLibrary-{version}.exe"
 
 
 def fetch(url, limit, timeout):
@@ -58,7 +58,7 @@ class Release:
 
     @property
     def url(self):
-        return f"https://github.com/{REPO}/releases/download/v{self.version}/{ASSET}"
+        return f"https://github.com/{REPO}/releases/download/v{self.version}/{asset_name(self.version)}"
 
 
 def latest():
@@ -68,7 +68,7 @@ def latest():
         return None
     if tuple(map(int,tag[1:].split("."))) <= tuple(map(int,VERSION.split("."))):
         return None
-    assets = [a for a in data["assets"] if a["name"]==ASSET and a["state"]=="uploaded"]
+    assets = [a for a in data["assets"] if a["name"]==asset_name(tag[1:]) and a["state"]=="uploaded"]
     if len(assets)==1:
         asset=assets[0]
         release=Release(tag[1:],asset["size"],asset.get("digest") or "")
@@ -82,15 +82,9 @@ def download(release):
     data = fetch(release.url,release.size,60)
     if len(data)!=release.size or "sha256:"+hashlib.sha256(data).hexdigest()!=release.digest:
         raise ValueError("The download failed verification. Your current version is unchanged.")
-    # Never extract arbitrary paths or run a script supplied by a release.
-    with zipfile.ZipFile(io.BytesIO(data)) as package:
-        files=[f for f in package.infolist() if f.filename==LAUNCHER]
-        if len(files)!=1 or not 0<files[0].file_size<=LIMIT:
-            raise ValueError("Unexpected Windows update package.")
-        content=package.read(files[0])
-        if not content.startswith(b"MZ"):
-            raise ValueError("Invalid Windows launcher.")
-        return content
+    if not data.startswith(b"MZ"):
+        raise ValueError("Invalid Windows launcher.")
+    return data
 
 
 def launch(exe, args):
@@ -199,7 +193,7 @@ class Updater:
                 self.previous=replace_launcher(self.exe,self.offer)
                 return dict(version=version)
             raise ValueError("Unknown update action.")
-        except (OSError,http.client.HTTPException,subprocess.SubprocessError,zipfile.BadZipFile,
+        except (OSError,http.client.HTTPException,subprocess.SubprocessError,
                 TypeError,KeyError,json.JSONDecodeError) as exc:
             if action in ("startup","check"):
                 raise ValueError("Could not check for updates. Check your connection and try again.") from exc

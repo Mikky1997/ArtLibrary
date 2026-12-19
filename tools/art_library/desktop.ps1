@@ -46,6 +46,7 @@ try { $ico.Save($stream) } finally {
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $flags = @('/nologo','/target:winexe','/platform:x64',"/win32icon:$icon","/out:$desktop\ArtLibraryWindow.exe",
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll',"/r:$desktop\Microsoft.Web.WebView2.Core.dll",
-    "/r:$desktop\Microsoft.Web.WebView2.WinForms.dll",(Join-Path $PSScriptRoot 'Desktop.cs'))
+    "/r:$desktop\Microsoft.Web.WebView2.WinForms.dll",(Join-Path $PSScriptRoot 'Desktop.cs'),
+    (Join-Path $PSScriptRoot 'Tray.cs'))
 & $compiler @flags
 if ($LASTEXITCODE) { throw 'Windows host compilation failed.' }

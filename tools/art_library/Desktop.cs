@@ -102,6 +102,11 @@ internal sealed class LibraryWindow : Form
     {
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (args.Length == 2 && (args[0] == "--tray" || args[0] == "--check-tray"))
+        {
+            LibraryTray.Run(args[0] == "--check-tray", args[1]);
+            return;
+        }
         using (var window = new LibraryWindow(args))
             Application.Run(window);
     }

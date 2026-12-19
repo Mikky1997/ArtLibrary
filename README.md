@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip"><strong>Download for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.3/ArtLibrary-1.0.3.exe"><strong>Download Art Library 1.0.3 for Windows x64</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
   &nbsp; · &nbsp;
@@ -28,7 +28,7 @@
 
 ## Open a project
 
-1. Extract the [Windows ZIP](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary-Windows-x64.zip) outside your game folder. Double-click **Open Studio.exe** to launch Art Library in your browser.
+1. Save [ArtLibrary-1.0.3.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.3/ArtLibrary-1.0.3.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
@@ -36,13 +36,19 @@ Art Library follows changes on disk. Drop new artwork into an existing folder an
 
 Use **+ Add library** to open more projects. Drag tabs to reorder them or use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing a tab leaves its files in place.
 
-Starting with version 1.0.2, the Windows launcher offers **Update now** or **Keep this version** when a new stable release is available. Click **Art Library** in the top left to check manually or disable startup checks. For older versions, replace the launcher in the same folder once to keep your saved tabs.
-
 <p align="center">
   <img src="docs/screenshots/add-library.png" alt="Add library offers Open local folder and Add GitHub repository" width="440">
 </p>
 
 > **Try it with six animated robots.** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip) separately, open the **Starport** folder, then select **Companions → Comet**. Play **Hover**, drag to rotate and scroll to zoom.
+
+## Windows tray and updates
+
+Click the Art Library tray icon to reopen the gallery. Right-click for the running version, **Check for updates**, **Quit Art Library** or **Force Quit**. Reopening the same installation reuses its background service.
+
+Close the last gallery tab to stop the service after 15 seconds. Let imports and shared thumbnail generation finish first.
+
+When a new release is available, choose **Update now** or **Keep this version**. Click **Art Library** in the gallery to check manually or turn off startup checks.
 
 ## Browse GitHub without cloning
 
@@ -121,7 +127,7 @@ Search for a mesh or use the arrow keys to step through parts. The viewer uses t
 
 ## Build a portable copy
 
-Use 64-bit Windows, PowerShell 7, Node.js with npm, uv and the .NET Framework 4.x compiler. The build uses Python 3.13, packages the viewer and downloads the pinned WebView2 SDK with a SHA-256 check. The target PC needs a browser. Only the optional desktop window requires the WebView2 Runtime. Git for Windows with Git Credential Manager is optional for GitHub tabs.
+Use 64-bit Windows, PowerShell 7, Node.js with npm, uv and the .NET Framework 4.x compiler. The build uses Python 3.13, packages the viewer and downloads the pinned WebView2 SDK with a SHA-256 check. The target PC needs a browser and .NET Framework 4.6.2 or newer for the tray icon. Only the optional desktop window requires the WebView2 Runtime. Git for Windows with Git Credential Manager is optional for GitHub tabs.
 
 From the repository root run
 
@@ -130,7 +136,7 @@ pwsh -File tools/art_library/build.ps1
 .art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
 ```
 
-Double-click `.art-cache\gallery\release\Open Studio.exe`. The launcher opens the local web app. The adjacent `Art Library.zip` contains the executable and instructions. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
+Double-click `.art-cache\gallery\release\ArtLibrary-1.0.3.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
 
 ## Development
 
@@ -150,13 +156,13 @@ After building and packaging, run these checks with Microsoft Edge installed. Th
 node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/Art Library.zip"
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.3.exe"
 ```
 
-The packaged release check also launches the Windows window offscreen and verifies shutdown. The updater test builds a disposable older launcher and upgrades it using your locally built ZIP. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
+The packaged release check also launches the Windows window offscreen and verifies shutdown. The updater test builds a disposable older launcher and upgrades it using your locally built EXE. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
 
 ### Publishing updates
 
-Set `VERSION` in `tools/art_library/updates.py` before building. Publish the tested ZIP as `ArtLibrary-Windows-x64.zip` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH` matching the executable. The updater checks the public latest release for this repository. It verifies the ZIP against the digest from GitHub and installs only `Art Library/Open Studio.exe`. This trusts the project's GitHub release permissions. The ZIP digest does not provide independent publisher signing.
+Set `VERSION` in `tools/art_library/updates.py` before building and update the versioned links above. Publish only `ArtLibrary-MAJOR.MINOR.PATCH.exe` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH`. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
 
 </details>

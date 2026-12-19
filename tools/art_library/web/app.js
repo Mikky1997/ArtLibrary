@@ -10,6 +10,7 @@ import {sharing,fillFolders,getLibrary} from './share.js';
 import {importEditor} from './edit.js';
 import {fileActions} from './actions.js';
 import {startupUpdates} from './updates.js';
+import {trackPage,beginWork} from './lifetime.js';
 
 const $ = selector => document.querySelector(selector);
 const icons = {ArrowLeft, ChevronRight, FileSearch, FolderOpen, FolderPlus, Layers, LayoutGrid, List, Maximize2, Minus,
@@ -616,6 +617,7 @@ $('#importForm').onsubmit=async e=>{
   e.preventDefault();
   if (importing || peer || !chosen.length) return;
   importing=true;
+  const finish=beginWork();
   const dest=target.value, failures=[], failed=[], imported=[];
   const controls=$('#importForm').querySelectorAll('button,input,select');
   controls.forEach(el=>el.disabled=true);
@@ -642,6 +644,7 @@ $('#importForm').onsubmit=async e=>{
     }
   } finally {
     importing=false;
+    finish();
     controls.forEach(el=>el.disabled=false);
   }
 };
@@ -703,6 +706,7 @@ window.addEventListener('resize',()=>{if(library)shares.tabs(library)});
 async function start() {
   try {
     const data=await getLibrary('');
+    trackPage(data.token);
     render(data,true);draw();
     startupUpdates($,post,toast);
     if(!data.empty)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
@@ -715,8 +719,3 @@ start();
 setInterval(()=>{
   if(!document.hidden&&!peer&&!library?.empty&&!document.querySelector('dialog[open]'))refresh();
 },3000);
-// GitHub previews and open dialogs don't use the local folder refresh loop.
-setInterval(()=>{
-  if(!document.hidden&&(peer||library?.empty||document.querySelector('dialog[open]')))
-    fetch('/api/identity',{cache:'no-store'}).catch(()=>{});
-},60000);
