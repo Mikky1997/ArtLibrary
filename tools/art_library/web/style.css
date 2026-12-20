@@ -440,6 +440,7 @@ form .error:empty {display:none}
 #blenderDialog[open],.blendFields {display:grid;gap:12px}
 #blenderDialog footer {justify-content:flex-end;gap:8px;flex-wrap:wrap}
 #blenderDialog .error:empty {display:none}
+#blenderDialog .error {overflow-wrap:anywhere}
 #blenderDialog .repoName {max-height:110px;overflow:auto}
 @media(max-width:930px){
   .compareHead,.compareFoot {padding:8px;gap:6px}

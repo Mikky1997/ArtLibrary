@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.6/ArtLibrary-1.0.6.exe"><strong>Download Art Library 1.0.6 for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.7/ArtLibrary-1.0.7.exe"><strong>Download Art Library 1.0.7 for Windows x64</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
   &nbsp; · &nbsp;
@@ -30,7 +30,7 @@
 
 ## Open a project
 
-1. Save [ArtLibrary-1.0.6.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.6/ArtLibrary-1.0.6.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
+1. Save [ArtLibrary-1.0.7.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.7/ArtLibrary-1.0.7.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
@@ -75,6 +75,8 @@ GitHub comparisons fetch the selected previews and supported textures on demand.
 
 Choose **Open in Blender** from a preview to import the complete model, even when you're looking at a single part. In Compare, click a model's name and open it individually, or choose **All compared models**. The group opens side by side in a fresh Blender scene with one collection per model.
 
+Version 1.0.7 fixes a windowed Blender 5.3 import failure with rigged GLBs. The character keeps its skeleton and skin weights. Blender also packs custom texture maps for later use in the Image Editor.
+
 For GitHub models, choose **Open temporary copy** to inspect the models and save your own Blender project, or **Download and open** to keep the source files and textures in a folder you choose. Existing files stay untouched.
 
 Blender is optional. The [Blender guide](tools/art_library/START.md#open-in-blender) covers locating the executable, GLB and binary FBX support, and texture handling.
@@ -89,7 +91,7 @@ Click **Art Library** at the top left or choose **Check for updates** from the t
 
 **Starting with 1.0.6**, you can see progress, cancel a download or press **Keep browsing**. The tray stays available during downloads. Art Library reconnects automatically on slow transfers and can resume after a timeout with **Retry**. When a background download is ready, click **Art Library → Install update**.
 
-Earlier launchers still use their original update dialog when upgrading to 1.0.6. See the [update guide](tools/art_library/START.md#update-art-library) for details.
+Launchers older than 1.0.6 still use their original update dialog during this upgrade. See the [update guide](tools/art_library/START.md#update-art-library) for details.
 
 ## Browse GitHub without cloning
 
@@ -177,7 +179,7 @@ pwsh -File tools/art_library/build.ps1
 .art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
 ```
 
-Double-click `.art-cache\gallery\release\ArtLibrary-1.0.6.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
+Double-click `.art-cache\gallery\release\ArtLibrary-1.0.7.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
 
 ## Development
 
@@ -198,10 +200,16 @@ node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_viewer_compare.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.6.exe"
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.7.exe"
 ```
 
-Use the same Playwright and Pillow environment for `test_preview_browser.py` and `test_parts_browser.py`. Run `test_compare_blender.py` directly with Blender installed to verify a background import and offline reopen. The optional `test_viewer_performance.py` measures the comparison viewer on a software renderer. Add `--gpu` to measure both layouts at 1920 × 1080 using browser hardware acceleration.
+Use the same Playwright and Pillow environment for `test_preview_browser.py` and `test_parts_browser.py`. The optional `test_viewer_performance.py` measures the comparison viewer on a software renderer. Add `--gpu` to measure both layouts at 1920 × 1080 using browser hardware acceleration.
+
+With Blender installed, run the windowed rig test on a private Windows desktop and verify a background import and offline reopen. Omit `--windowed` and `--with pywin32` for the background checks alone.
+
+```powershell
+uv run --isolated --python 3.13 --with playwright --with pillow --with pywin32 python -B tools/art_library/test_compare_blender.py --windowed
+```
 
 The packaged release check also launches the Windows window offscreen and verifies shutdown. Set `STUDIO_TEST_EXE` to test a candidate from another directory. The updater test builds a disposable older launcher and upgrades it using your locally built EXE. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
 

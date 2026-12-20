@@ -133,6 +133,14 @@ def check(page,server,api):
     button("Open in Blender").click()
     blend=page.locator("#blenderDialog")
     blend.get_by_label("Models to open").select_option("all")
+    with patch("blender_bridge.executable",side_effect=ValueError("Blender was not found. Locate blender.exe and try again.")):
+        blend.get_by_role("button",name="Open in Blender").click()
+        expect(blend.get_by_role("button",name="Locate Blender…")).to_be_visible()
+    with patch("blender_bridge.executable",return_value="blender.exe"),patch("blender_bridge.launch",
+            side_effect=ValueError("Blender import failed. Amber.glb — Invalid mesh")):
+        blend.get_by_role("button",name="Open in Blender").click()
+        expect(blend.get_by_role("alert")).to_have_text("Blender import failed. Amber.glb — Invalid mesh")
+        expect(blend.get_by_role("button",name="Locate Blender…")).to_be_hidden()
     with patch("blender_bridge.launch") as launch,patch("blender_bridge.executable",return_value="blender.exe"):
         blend.get_by_role("button",name="Open in Blender").click()
         expect(blend).to_be_hidden()

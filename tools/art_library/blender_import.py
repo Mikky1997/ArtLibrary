@@ -36,8 +36,6 @@ def import_fbx(filename, maps):
 
 
 def assign_maps(objects, maps):
-    if not maps:
-        return
     # Single-material exports can have only a colour slot in the source. Preserve
     # authored links on multi-material assets instead of guessing which mesh owns a map.
     meshes = [obj for obj in objects if obj.type == 'MESH']
@@ -56,11 +54,9 @@ def assign_maps(objects, maps):
     shader = next((node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED'), None)
     if not shader:
         return
-    for index, entry in enumerate(maps):
-        role = entry["role"]
+    for index, (role, im) in enumerate(maps):
         if role not in ("Base color", "Normal", "Roughness", "Metallic", "Emission", "Opacity", "Metallic + roughness"):
             continue
-        im = bpy.data.images.load(entry["file"], check_existing=True)
         if role not in ("Base color", "Emission"):
             im.colorspace_settings.name = 'Non-Color'
         node = tree.nodes.new("ShaderNodeTexImage")
@@ -88,13 +84,26 @@ def add_model(entry):
     images = set(bpy.data.images)
     filename = entry["file"]
     if filename.lower().endswith(".glb"):
-        result = bpy.ops.import_scene.gltf(filepath=filename, import_pack_images=True)
+        # The importer's custom bone widget is an extra mesh in a hidden
+        # collection. Moving it with the model would expose it and skew bounds.
+        gltf = bpy.ops.import_scene.gltf
+        options = {}
+        if "disable_bone_shape" in gltf.get_rna_type().properties:
+            options["disable_bone_shape"] = True
+        result = gltf(filepath=filename, import_pack_images=True, **options)
     else:
         result = import_fbx(filename, entry["maps"])
     objects = set(bpy.data.objects) - before
     if 'FINISHED' not in result or not any(o.type == 'MESH' for o in objects):
         raise ValueError("No mesh was imported for "+entry["name"])
-    assign_maps(objects, entry["maps"])
+    if entry["maps"]:
+        maps = [(m["role"], bpy.data.images.load(m["file"], check_existing=True)) for m in entry["maps"]]
+        assign_maps(objects, maps)
+        # Keep custom maps available in the saved project without guessing
+        # which material to wire them to, even after temporary files go away.
+        for _, image in maps:
+            if not image.users:
+                image.use_fake_user = True
     for image in set(bpy.data.images) - images:
         if image.source != 'FILE':
             continue
@@ -117,8 +126,12 @@ def add_model(entry):
 
 
 def import_models(entries):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    models = [add_model(entry) for entry in entries]
+    models = []
+    for entry in entries:
+        try:
+            models.append(add_model(entry))
+        except Exception as exc:
+            raise ValueError(f'{Path(entry["file"]).name} — {error_detail(exc)}') from exc
     if len(models) > 1:
         # Offset a new parent, not the root keyframes or any armature.
         gap = max((hi-lo).length for _, _, lo, hi in models)*.12
@@ -140,14 +153,27 @@ def import_models(entries):
     bpy.ops.object.select_all(action='DESELECT')
 
 
+def error_detail(exc):
+    # Blender wraps operator exceptions in a traceback followed by a Location line.
+    lines = [s.strip() for s in str(exc).splitlines() if s.strip() and not s.startswith("Location:")]
+    if not lines:
+        return "Check the model and texture files."
+    return lines[-1][:350] if "Traceback (most recent call last)" in str(exc) else lines[0][:350]
+
+
 def main():
     data = Path(sys.argv[sys.argv.index("--")+1])
     try:
-        import_models(json.loads(data.read_text(encoding="utf-8")))
+        entries = json.loads(data.read_text(encoding="utf-8"))
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        # Resetting a windowed Blender replaces the startup window. The glTF
+        # importer needs the new window to enter edit mode and build the rig.
+        with bpy.context.temp_override(window=bpy.context.window_manager.windows[0]):
+            import_models(entries)
         result = {"ok": True}
     except Exception as exc:
         traceback.print_exc()
-        result = {"error": str(exc)[:350] or "Check the model and texture files."}
+        result = {"error": error_detail(exc)}
     tmp = data.with_name("result.tmp")
     tmp.write_text(json.dumps(result), encoding="utf-8")
     tmp.replace(data.with_name("result.json"))

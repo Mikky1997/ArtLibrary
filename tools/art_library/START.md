@@ -61,6 +61,8 @@ Select **Open in Blender** in the viewer or Compare. In Compare, click a model n
 
 Art Library looks for Blender under Program Files. Use **Locate Blender** to choose an installed `blender.exe` if needed. The importer supports GLB and binary FBX. Materials and animation clips depend on what Blender can import. Review any missing textures before opening.
 
+Rigged GLBs keep their skeletons and skin weights. Blender packs declared texture files with the model. Custom maps without a matching shader input are available in Blender’s Image Editor for manual assignment.
+
 For a GitHub tab, choose one of the following options.
 
 - **Open temporary copy** downloads the selected files for import and packs the imported images into the scene. Save a Blender project to keep your work.

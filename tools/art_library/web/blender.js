@@ -116,7 +116,7 @@ function openBlender(models,index,source,post,toast,updateTabs){
       dialog.close();toast('Opened in Blender');
     }catch(e){
       error.textContent=e.message;
-      locate.hidden=!/blender/i.test(e.message);
+      locate.hidden=!/^(Blender was not found|Could not launch Blender|Blender closed before)/i.test(e.message);
     }finally{
       finish();control?.finish();busy=false;lock.forEach(b=>b.disabled=false);update();
     }

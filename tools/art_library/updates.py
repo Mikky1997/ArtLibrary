@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import transfers
 
 
-VERSION = "1.0.6"
+VERSION = "1.0.7"
 REPO = "Mikky1997/ArtLibrary"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIMIT = 96 * 1024**2
