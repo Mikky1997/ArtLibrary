@@ -6,7 +6,7 @@ Save `ArtLibrary.exe` outside your game, for example in `C:\Tools\Art Library`. 
 
 Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit.
 
-A Windows taskbar pin can keep an old label such as **Art Library 1.0**. Check the running version under **Art Library** at the top left or in the tray menu by the clock. To refresh an old pin after updating to 1.0.8 or later, unpin that shortcut and pin the updated EXE. Updates keep the launcher path intact. Older installations can keep their original versioned filename.
+Pin `ArtLibrary.exe` to the Windows taskbar as **Art Library**. Updates keep the same filename and location. Check the running version under **Art Library** at the top left or in the tray menu by the clock.
 
 **Quit Art Library** stops the service without confirmation and can interrupt unfinished work. You can quit while an update is downloading. During the final launcher check and replacement, wait for installation to finish. Open tabs show **Art Library has stopped**. You can close them or leave them open to reconnect automatically when you run the same installation again at the same address.
 
@@ -17,7 +17,7 @@ The service normally stops 15 seconds after you close the last gallery tab. Reop
 The Windows launcher checks this app's public GitHub release when the gallery opens. The gallery works offline. No account is needed for this check. Your art folders and repository list stay on this PC.
 
 - Choose **Update now** to download the Windows EXE. Leave the prompt open to install after verification. The launcher checks the file against GitHub’s SHA-256 digest and tests the new EXE before replacing the old one. Finish file operations first.
-- From version 1.0.6 onward, the progress bar shows how much has arrived. **Keep browsing** or Escape lets you work while the file downloads. Click **Art Library** at the top left to see progress, **Cancel download** or choose **Install update** when ready. A background download waits for you to install it.
+- **Keep browsing** or Escape lets you work while the file downloads. Click **Art Library** at the top left to see progress, **Cancel download** or choose **Install update** when ready. A background download waits for you to install it.
 - Art Library reconnects on a slow or interrupted download. If it times out, choose **Retry** to resume available partial data for the same update while the app is running. Cancelling or quitting clears the partial download. The browser reconnects after installation. Reopen the optional desktop window after updating.
 - **Keep this version** skips that release. A newer release will prompt again. Press Escape to dismiss the prompt just for now.
 - Click **Art Library** at the top left to check again or change **Check for updates on startup**. The launcher also accepts `--no-updates` for a single offline session.

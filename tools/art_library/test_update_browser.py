@@ -62,9 +62,7 @@ def exercise(temp, package):
     from updates import Release
     item=Release(VERSION,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
     asset=dict(name=ASSET_NAME,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
-    legacy_name=f"ArtLibrary-{VERSION}.exe"
-    legacy=dict(asset,name=legacy_name,browser_download_url=item.url.removesuffix(ASSET_NAME)+legacy_name)
-    (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[legacy,asset])))
+    (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[asset])))
     profile=temp/"settings"
     profile.mkdir()
     art=temp/"My Art"

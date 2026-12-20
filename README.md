@@ -75,7 +75,7 @@ GitHub comparisons fetch the selected previews and supported textures on demand.
 
 Choose **Open in Blender** from a preview to import the complete model, even when you're looking at a single part. In Compare, click a model's name and open it individually, or choose **All compared models**. The group opens side by side in a fresh Blender scene with one collection per model.
 
-Version 1.0.7 fixes a windowed Blender 5.3 import failure with rigged GLBs. The character keeps its skeleton and skin weights. Blender also packs custom texture maps for later use in the Image Editor.
+Rigged GLBs keep their skeleton and skin weights in Blender. Blender also packs custom texture maps for later use in the Image Editor.
 
 For GitHub models, choose **Open temporary copy** to inspect the models and save your own Blender project, or **Download and open** to keep the source files and textures in a folder you choose. Existing files stay untouched.
 
@@ -87,15 +87,15 @@ Click the Art Library tray icon to reopen the gallery. Right-click to see the ru
 
 Pin `ArtLibrary.exe` to the taskbar as **Art Library**. The running version appears below **Art Library** in the web app. During an update, this space shows download progress.
 
-Updates keep the EXE filename so shortcuts keep working. If a taskbar pin still shows **Art Library 1.0**, unpin that shortcut and pin the updated EXE once.
+Updates replace `ArtLibrary.exe` in place so your shortcuts keep working.
 
 The tray has one **Quit Art Library** command. It stops the service without confirmation, so let imports and thumbnail generation finish first. Open tabs show **Art Library has stopped** and reconnect automatically when you reopen the same installation at the same address.
 
 Click **Art Library** at the top left or choose **Check for updates** from the tray. Select **Update now** to download and verify the new launcher. Art Library keeps your saved library tabs and a backup of the previous EXE.
 
-**Starting with 1.0.6**, you can see progress, cancel a download or press **Keep browsing**. The tray stays available during downloads. Art Library reconnects automatically on slow transfers and can resume after a timeout with **Retry**. When a background download is ready, click **Art Library → Install update**.
+You can see progress, cancel a download or press **Keep browsing**. The tray stays available during downloads. Art Library reconnects automatically on slow transfers and can resume after a timeout with **Retry**. When a background download is ready, click **Art Library → Install update**.
 
-Launchers older than 1.0.6 still use their original update dialog during this upgrade. See the [update guide](tools/art_library/START.md#update-art-library) for details.
+See the [update guide](tools/art_library/START.md#update-art-library) for details.
 
 ## Browse GitHub without cloning
 
@@ -219,6 +219,6 @@ The packaged release check also launches the Windows window offscreen and verifi
 
 ### Publishing updates
 
-Set `VERSION` in `tools/art_library/updates.py` before building. Publish `ArtLibrary.exe` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH`. For updaters through 1.0.7, attach the identical file as `ArtLibrary-MAJOR.MINOR.PATCH.exe` and verify both digests before publishing. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
+Set `VERSION` in `tools/art_library/updates.py` before building. Tag the GitHub release `vMAJOR.MINOR.PATCH` and attach only `ArtLibrary.exe`. Verify its SHA-256 digest before publishing the stable release. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
 
 </details>
