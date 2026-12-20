@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#open-a-project">Local&nbsp;folders</a> &nbsp; · &nbsp;
+  <a href="#windows-tray-and-updates">Updates</a> &nbsp; · &nbsp;
   <a href="#compare-up-to-three-models">Compare&nbsp;models</a> &nbsp; · &nbsp;
   <a href="#open-in-blender">Blender</a> &nbsp; · &nbsp;
   <a href="#browse-github-without-cloning">GitHub&nbsp;previews</a> &nbsp; · &nbsp;
@@ -30,9 +31,11 @@
 
 ## Open a project
 
-1. Save [ArtLibrary.exe](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
+1. Save [ArtLibrary.exe](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe) in a writable folder outside your game. Double-click it to open Art Library in your browser. No installation is required.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
+
+**Keep the EXE in the same folder.** Art Library uses that location to find your saved tabs. Pin `ArtLibrary.exe` to the Windows taskbar once. [Updates](#windows-tray-and-updates) keep the same filename and location.
 
 Art Library follows changes on disk. Drop new artwork into an existing folder and it appears in the gallery. If you send a file to Trash in the app, you can choose **Undo**.
 
@@ -83,19 +86,16 @@ Blender is optional. The [Blender guide](tools/art_library/START.md#open-in-blen
 
 ## Windows tray and updates
 
-Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit. Closing the last gallery tab normally stops the service after 15 seconds. Reopen it during that time to keep the session running.
+The running version appears below **Art Library** at the top left. Art Library checks for updates on startup by default. Click the app name to check manually or change that setting.
 
-Pin `ArtLibrary.exe` to the taskbar as **Art Library**. The running version appears below **Art Library** in the web app. During an update, this space shows download progress.
+Select **Update now** to start the download. Progress appears under **Art Library**.
 
-Updates replace `ArtLibrary.exe` in place so your shortcuts keep working.
+- **Install right away.** Leave the prompt open and visible. Installation starts as soon as the download is verified.
+- **Install later.** Choose **Keep browsing**. Click the app name to cancel the download or choose **Install update** when ready.
 
-The tray has one **Quit Art Library** command. It stops the service without confirmation, so let imports and thumbnail generation finish first. Open tabs show **Art Library has stopped** and reconnect automatically when you reopen the same installation at the same address.
+If a download times out, choose **Retry** to resume it. During installation, Art Library tests the new launcher, backs up the previous EXE and restarts with your saved tabs. See the [update guide](tools/art_library/START.md#update-art-library) for details.
 
-Click **Art Library** at the top left or choose **Check for updates** from the tray. Select **Update now** to download and verify the new launcher. Art Library keeps your saved library tabs and a backup of the previous EXE.
-
-You can see progress, cancel a download or press **Keep browsing**. The tray stays available during downloads. Art Library reconnects automatically on slow transfers and can resume after a timeout with **Retry**. When a background download is ready, click **Art Library → Install update**.
-
-See the [update guide](tools/art_library/START.md#update-art-library) for details.
+Click the tray icon by the clock to reopen the gallery. Right-click to see the version, check for updates or quit. **Quit Art Library** stops the service without confirmation, so let imports and thumbnail generation finish first. Closing the last gallery tab normally stops the service after 15 seconds.
 
 ## Browse GitHub without cloning
 
