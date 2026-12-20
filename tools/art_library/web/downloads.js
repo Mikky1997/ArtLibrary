@@ -1,6 +1,6 @@
 // The budget covers downloaded bytes in this window. Decoders and GPU allocations are separate.
 const MiB=1024*1024;
-export function transfer(panel,token) {
+export function transfer(panel,token,options={}) {
   const label=document.createElement('span'), stop=document.createElement('button');
   const bar=document.createElement('progress');
   stop.type='button';stop.className='secondary';stop.textContent='Cancel download';
@@ -29,10 +29,14 @@ export function transfer(panel,token) {
           method:'POST',headers:{'X-Local-Token':token},cache:'no-store'});
         const data=await resp.json();
         if(finished||cancelled||data.received==null)return;
-        if(data.finishing){stop.disabled=true;label.textContent='Finishing copy…';return}
+        if(data.finishing){stop.disabled=true;label.textContent=options.finishing||'Finishing copy…';return}
         label.textContent='Downloading '+name+' · '+(data.received/MiB).toFixed(1)+
           (row?.size?' of '+(row.size/MiB).toFixed(1):'')+' MB';
-        if(row?.size){bar.max=row.size;bar.value=data.received}
+        if(row?.size){
+          bar.max=row.size;bar.value=data.received;
+          bar.setAttribute('aria-label',name+' download');
+          options.progress?.(data.received,row.size);
+        }
       } catch {} // The download itself reports failures.
       finally {busy=false}
     }

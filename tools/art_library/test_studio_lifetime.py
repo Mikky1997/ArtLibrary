@@ -87,6 +87,38 @@ class LifetimeTests(unittest.TestCase):
         thread.join(2)
         self.assertFalse(thread.is_alive())
 
+    def test_update_download_allows_tray_open_and_quit(self):
+        app=self.service()
+        exe=self.root/"old.exe"
+        exe.write_bytes(b"unchanged")
+        app.updater=server.updates.Updater(exe,self.profile)
+        app.updater.offer=server.updates.Release("2.0.0",3,"unused")
+        started,finish=threading.Event(),threading.Event()
+        def waiting(*args):
+            started.set()
+            finish.wait(5)
+            raise TimeoutError()
+        worker=threading.Thread(target=app.run,args=(1800,),daemon=True)
+        worker.start()
+        conn=HTTPConnection(app.address,timeout=5)
+        self.addCleanup(conn.close)
+        with patch("updates.download",side_effect=waiting),patch("webbrowser.open") as launch:
+            try:
+                conn.request("POST","/api/update?action=download&name=2.0.0",
+                             headers={"Origin":app.url,"X-Local-Token":app.token})
+                self.assertTrue(started.wait(2))
+                self.assertFalse(app.installing)
+                self.assertIsNone(tray_command(app,"open"))
+                launch.assert_called_once_with(app.url+"/")
+                self.assertIsNone(tray_command(app,"quit"))
+                worker.join(2)
+                self.assertFalse(worker.is_alive())
+            finally:
+                finish.set()
+                app.stopping=True
+            self.assertEqual(conn.getresponse().status,400)
+        self.assertEqual(exe.read_bytes(),b"unchanged")
+
     def test_duplicate_launch_after_fallback_port_becomes_free(self):
         other = self.service()
         port = other.server_port

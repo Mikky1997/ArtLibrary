@@ -125,11 +125,11 @@ def standalone(temp, browser):
 
 def tray_menu():
     host=ROOT/".art-cache/gallery/desktop/ArtLibraryWindow.exe"
-    commands="open\nupdates\nquit\n"
+    commands="labels\nopen\nupdates\nquit\n"
     result=subprocess.run([host,"--check-tray",VERSION],input=commands,text=True,capture_output=True,
                           creationflags=subprocess.CREATE_NO_WINDOW,timeout=10,check=True)
-    assert result.stdout==commands, result
-    print("Passed hidden tray menu commands and exit on parent pipe close.")
+    assert result.stdout==f"Art Library|Art Library {VERSION}\nopen\nupdates\nquit\n", result
+    print("Passed tray tooltip, full menu version, commands and exit on parent pipe close.")
 
 
 def run(temp,game,browser):

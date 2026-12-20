@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.5/ArtLibrary-1.0.5.exe"><strong>Download Art Library 1.0.5 for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.6/ArtLibrary-1.0.6.exe"><strong>Download Art Library 1.0.6 for Windows x64</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
   &nbsp; · &nbsp;
@@ -30,7 +30,7 @@
 
 ## Open a project
 
-1. Save [ArtLibrary-1.0.5.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.5/ArtLibrary-1.0.5.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
+1. Save [ArtLibrary-1.0.6.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.6/ArtLibrary-1.0.6.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
@@ -42,7 +42,7 @@ Use **+ Add library** to open more projects. Drag tabs to reorder them or use **
   <img src="docs/screenshots/add-library.png" alt="Add library offers Open local folder and Add GitHub repository" width="440">
 </p>
 
-> **Try the new viewer in 1.0.5.** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip), open **Starport → Companions** and check **Comet**, **Echo** and **Dewdrop**. Press **Compare**, then **Play all** to watch the three robots hover.
+> **Try it with the Starport robots.** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip), open **Starport → Companions** and check **Comet**, **Echo** and **Dewdrop**. Press **Compare**, then **Play all** to watch the three robots hover.
 
 ## Compare up to three models
 
@@ -85,7 +85,11 @@ Click the Art Library tray icon to reopen the gallery. Right-click to see the ru
 
 The tray has one **Quit Art Library** command. It stops the service without confirmation, so let imports and thumbnail generation finish first. Open tabs show **Art Library has stopped** and reconnect automatically when you reopen the same installation at the same address.
 
-**Already using 1.0.4?** Open the gallery and choose **Update now** when 1.0.5 appears. To check manually, click **Art Library** at the top left or right-click the tray icon and choose **Check for updates**. Your saved library tabs stay with the installation. **Keep this version** skips the current release.
+Click **Art Library** at the top left or choose **Check for updates** from the tray. Select **Update now** to download and verify the new launcher. Art Library keeps your saved library tabs and a backup of the previous EXE.
+
+**Starting with 1.0.6**, you can see progress, cancel a download or press **Keep browsing**. The tray stays available during downloads. Art Library reconnects automatically on slow transfers and can resume after a timeout with **Retry**. When a background download is ready, click **Art Library → Install update**.
+
+Earlier launchers still use their original update dialog when upgrading to 1.0.6. See the [update guide](tools/art_library/START.md#update-art-library) for details.
 
 ## Browse GitHub without cloning
 
@@ -173,7 +177,7 @@ pwsh -File tools/art_library/build.ps1
 .art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
 ```
 
-Double-click `.art-cache\gallery\release\ArtLibrary-1.0.5.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
+Double-click `.art-cache\gallery\release\ArtLibrary-1.0.6.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
 
 ## Development
 
@@ -194,7 +198,7 @@ node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_viewer_compare.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.5.exe"
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.6.exe"
 ```
 
 Use the same Playwright and Pillow environment for `test_preview_browser.py` and `test_parts_browser.py`. Run `test_compare_blender.py` directly with Blender installed to verify a background import and offline reopen. The optional `test_viewer_performance.py` measures the comparison viewer on a software renderer. Add `--gpu` to measure both layouts at 1920 × 1080 using browser hardware acceleration.

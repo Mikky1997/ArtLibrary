@@ -36,11 +36,18 @@ h3 {font-size:clamp(21px,1.4vw,27px);line-height:1.22;overflow-wrap:anywhere}
 #appVersion:disabled {opacity:1;cursor:default}
 #appVersion:hover {background:none}
 #appVersion:enabled:hover {color:var(--tint)}
+#updateBadge {display:block;text-align:left;font-size:12px;font-weight:500;color:var(--tint);letter-spacing:0}
 #updateDialog {width:min(430px,94vw)}
 #updateDialog .updateTitle,#updateDialog label {display:flex;align-items:center;gap:12px}
 #updateDialog .brand {height:42px;width:42px;flex-shrink:0}
 #updateVersion {font-size:13px;margin-top:2px}
 #updateStatus {margin:20px 0;line-height:1.55}
+#updateDownload {align-items:stretch;gap:10px}
+#updateDownload span {max-width:none;text-align:left;color:#dbeaff;font-variant-numeric:tabular-nums}
+#updateDownload progress {width:100%;height:12px}
+#updateDialog:has(#updateDownload:not([hidden])) label {display:none}
+#updateDialog:has(#updateDownload:not([hidden])) footer {margin-top:12px}
+#hideUpdate {width:100%}
 #updateDialog label {color:#ccc;font-size:13px;gap:8px}
 #autoUpdate {width:16px;height:16px;margin:0;accent-color:var(--blue)}
 #updateDialog footer {margin-top:22px;gap:10px;justify-content:flex-end;flex-wrap:wrap}

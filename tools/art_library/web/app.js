@@ -724,7 +724,7 @@ async function start() {
     const data=await getLibrary('');
     trackPage(data);
     render(data,true);draw();
-    startupUpdates($,post,toast);
+    startupUpdates($,post,toast,library.token);
     if(!data.empty)$('nav [aria-current=true]')?.scrollIntoView({block:'nearest'});
   } catch(err) {
     placeholder.textContent=err.message;

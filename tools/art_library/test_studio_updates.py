@@ -1,12 +1,14 @@
 """Release fixtures only. Never install an external binary or contact an account."""
 import hashlib
+import io
 import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import updates
+import transfers
 
 
 def release(version="2.0.0", content=b"MZ-test-only"):
@@ -25,6 +27,7 @@ class UpdateTests(unittest.TestCase):
         self.exe.write_bytes(b"old")
         self.profile=self.root/"settings"
         self.app=updates.Updater(self.exe,self.profile)
+        self.real_fetch=updates.fetch
         fetch=patch("updates.fetch")
         self.fetch=fetch.start()
         self.addCleanup(fetch.stop)
@@ -68,7 +71,7 @@ class UpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"changed"):
             self.app.request("install","2.0.1")
         with patch("updates.launch") as launch, self.assertRaisesRegex(ValueError,"verification"):
-            self.app.request("install","2.0.0")
+            self.app.request("download","2.0.0")
         launch.assert_not_called()
         self.assertEqual(self.exe.read_bytes(),b"old")
 
@@ -76,6 +79,10 @@ class UpdateTests(unittest.TestCase):
         meta,data=release()
         self.fetch.side_effect=[json.dumps(meta),data,data]
         self.app.request("check","")
+        with self.assertRaisesRegex(ValueError,"Download and verify"):
+            self.app.request("install","2.0.0")
+        self.app.request("download","2.0.0")
+        self.assertEqual(self.exe.read_bytes(),b"old")
         with patch("updates.launch") as launch:
             launch.return_value.wait.return_value=1
             with self.assertRaisesRegex(ValueError,"could not start"):
@@ -89,3 +96,66 @@ class UpdateTests(unittest.TestCase):
             launch.return_value.poll.return_value=1
             updates.restart(self.exe,self.app.previous,[],0,"unused","2.0.0")
             self.assertEqual(self.exe.read_bytes(),b"old")
+
+    def test_stream_reports_bytes_stops_on_cancel_and_bounds_size(self):
+        payload=b"a"*(updates.CHUNK+321)
+        jobs=transfers.Transfers()
+        with jobs.track("a"*36):
+            self.assertEqual(updates.read_body(io.BytesIO(payload),len(payload),float("inf")),payload)
+            self.assertEqual(jobs.status("a"*36,True)["received"],len(payload))
+            with self.assertRaisesRegex(ValueError,"cancelled"):
+                updates.read_body(io.BytesIO(payload),len(payload),float("inf"))
+        with self.assertRaisesRegex(ValueError,"size"):
+            updates.read_body(io.BytesIO(payload),len(payload)-1,float("inf"))
+
+    def test_trickle_times_out_then_retry_and_changed_release_discards_bytes(self):
+        meta,data=release()
+        self.fetch.side_effect=[json.dumps(meta),TimeoutError(),data,json.dumps(release("2.1.0")[0])]
+        self.app.request("check","")
+        with patch("updates.time.monotonic",side_effect=[1,2,3,6]):
+            with self.assertRaises(TimeoutError):
+                updates.read_body(io.BytesIO(b"a"*(updates.CHUNK+1)),updates.CHUNK+1,5)
+        with self.assertRaisesRegex(ValueError,"timed out"):
+            self.app.request("download","2.0.0")
+        self.assertTrue(self.app.request("download","2.0.0")["ready"])
+        self.assertFalse(self.app.request("check","")["ready"])
+        with self.assertRaisesRegex(ValueError,"changed"):
+            self.app.request("install","2.0.0")
+        self.assertIsNone(self.app.prepared)
+        self.assertEqual(self.exe.read_bytes(),b"old")
+
+    def test_range_resume_retries_without_mixing_or_duplicating_bytes(self):
+        meta,data=release()
+        self.fetch.return_value=json.dumps(meta)
+        self.app.request("check","")
+        self.fetch.side_effect=self.real_fetch
+        def response(status, *chunks, header=None):
+            r=MagicMock(status=status)
+            r.__enter__.return_value=r
+            r.getheader.return_value=header
+            r.read1.side_effect=chunks
+            return r
+        prefix=data[:3]
+        resume=f"bytes 3-{len(data)-1}/{len(data)}"
+        with patch("updates.http.client.HTTPSConnection") as https:
+            conn=https.return_value
+            conn.getresponse.side_effect=[
+                response(200,prefix,TimeoutError()), TimeoutError(),TimeoutError(),
+                response(206,data[3:],b"",header=resume)]
+            with self.assertRaisesRegex(ValueError,"Retry to resume"):
+                self.app.request("download","2.0.0")
+            self.assertEqual(self.app.partial,prefix)
+            self.assertIsNone(self.app.prepared)
+            self.app.request("download","2.0.0")
+            self.assertEqual(self.app.prepared,data)
+            self.assertEqual(self.exe.read_bytes(),b"old")
+            requests=conn.request.call_args_list
+            self.assertEqual(len(requests),4)
+            for call in requests[1:]:
+                self.assertEqual(call.kwargs["headers"]["Range"],"bytes=3-")
+            conn.getresponse.side_effect=[response(206,data,b"",header="bytes 0-7/8")]
+            with self.assertRaisesRegex(ValueError,"range"):
+                self.real_fetch(self.app.offer.url,len(data),1,bytearray(prefix))
+            # A server that ignored Range returned the whole file.
+            conn.getresponse.side_effect=[response(200,data,b"")]
+            self.assertEqual(self.real_fetch(self.app.offer.url,len(data),1,bytearray(prefix)),data)

@@ -15,13 +15,13 @@ from updates import VERSION, asset_name
 
 
 # This entry point is compiled only in a temporary folder. Neither the test launcher
-# nor its simulated release service goes into the production ZIP.
+# nor its simulated release service goes into the production EXE.
 FIXTURE = """
-import json, sys, hashlib
+import io, sys, time
 from pathlib import Path
-import server, updates
+import server, updates, transfers
 updates.VERSION="0.0.1"
-def fixture(url, limit, timeout):
+def fixture(url, limit, timeout, partial=None):
     base=Path(sys.executable).parent
     if (base/"offline").exists():
         raise OSError("Offline")
@@ -29,7 +29,18 @@ def fixture(url, limit, timeout):
         return (base/"release.json").read_bytes()
     if (base/"corrupt").exists():
         return b"broken"
-    return (base/"release.exe").read_bytes()
+    if (base/"timeout").exists():
+        raise TimeoutError("timed out")
+    class Stream(io.BytesIO):
+        def read1(self,n):
+            until=time.monotonic()+20
+            while self.tell()>=limit//4 and (base/"pause").exists():
+                transfers.advance()
+                if time.monotonic()>until:
+                    raise TimeoutError("test deadline")
+                time.sleep(.05)
+            return super().read1(n)
+    return updates.read_body(Stream((base/"release.exe").read_bytes()),limit,time.monotonic()+30)
 updates.fetch=fixture
 sys.exit(server.main())
 """
@@ -108,7 +119,36 @@ def exercise(temp, package):
             expect(dialog).to_contain_text("failed verification")
             assert exe.read_bytes()==original
             (temp/"corrupt").unlink()
+            (temp/"timeout").touch()
             page.get_by_role("button",name="Retry").click()
+            expect(dialog).to_contain_text("download timed out")
+            assert exe.read_bytes()==original
+            (temp/"timeout").unlink()
+            (temp/"pause").touch()
+            page.get_by_role("button",name="Retry").click()
+            progress=dialog.locator("progress")
+            expect(progress).to_be_visible()
+            page.wait_for_function("()=>document.querySelector('#updateDownload progress')?.value>0")
+            page.screenshot(path=OUT/"update-download.png")
+            page.keyboard.press("Escape")
+            expect(dialog).to_be_hidden()
+            expect(page.locator("#updateBadge")).to_contain_text("%")
+            page.locator("#search").fill("still browsing")
+            manual.click()
+            page.get_by_role("button",name="Cancel download").click()
+            expect(dialog).to_contain_text("Download cancelled")
+            assert exe.read_bytes()==original
+            assert not list(temp.glob(".art-library-update-*"))
+            page.get_by_role("button",name="Retry").click()
+            page.wait_for_function("()=>document.querySelector('#updateDownload progress')?.value>0")
+            page.get_by_role("button",name="Keep browsing").click()
+            expect(dialog).to_be_hidden()
+            (temp/"pause").unlink()
+            expect(page.locator("#updateBadge")).to_have_text("Update ready")
+            expect(page.locator("#search")).to_have_value("still browsing")
+            assert exe.read_bytes()==original
+            manual.click()
+            page.get_by_role("button",name="Install update").click()
             expect(manual).to_have_attribute("title","Art Library "+VERSION+" · Check for updates",timeout=70000)
             expect(page.locator(".libraryTab")).to_have_text("My characters")
             expect(dialog).to_be_hidden()
@@ -119,7 +159,7 @@ def exercise(temp, package):
         assert next(temp.glob(".art-library-update-*/*.previous")).read_bytes()==original
         assert json.loads((profile/"tabs.json").read_text())==tabs
         assert not list(art.iterdir())
-        print("Passed offline startup, prompt, skip, manual check, opt-out, corrupt download, retry, executable replacement, restart and saved tabs.")
+        print("Passed offline startup, prompt, skip, manual check, opt-out, corruption, timeout, progress, cancel, background download, retry, executable replacement, restart and saved tabs.")
     finally:
         process.wait(timeout=35)
         for _ in range(100):
