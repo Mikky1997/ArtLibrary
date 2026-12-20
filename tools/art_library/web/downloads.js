@@ -78,7 +78,14 @@ export class PreviewCache {
       return hit;
     }
     const active=this.pending.get(key);
-    if(active&&!active.control?.cancelled)return active;
+    if(active&&!active.control?.cancelled){
+      try{return await active}
+      catch(error){
+        // A pane that shared a texture can continue if its original owner cancelled.
+        if(!active.control?.cancelled||control?.cancelled)throw error;
+        return this.get(row,control,small);
+      }
+    }
     const read=async headers=>{
       const response=await fetch(key,{cache:'no-store',headers});
       if (!response.ok) throw Error((await response.json()).error || 'Preview unavailable. Refresh the repository.');
@@ -105,8 +112,22 @@ export class PreviewCache {
 export const previews=new PreviewCache();
 globalThis.addEventListener?.('pagehide',()=>previews.clear());
 
-export async function teamModel(row,control) {
-  const file=await previews.get(row,control);
+export async function remoteDetails(row,source,control) {
+  // Reading the pinned blob first discovers its external map bindings.
+  const blob=await previews.get(row,control);
+  if(control.cancelled)throw Error('Download cancelled.');
+  const query=new URLSearchParams({tab:source.tab,scope:source.scope,id:row.id,v:row.version});
+  const response=await fetch('/api/details?'+query,{cache:'no-store'});
+  const meta=await response.json();
+  if(control.cancelled)throw Error('Download cancelled.');
+  if(!response.ok)throw Error(meta.error);
+  Object.assign(row,meta);
+  for(const map of row.maps||[])map.route=row.route;
+  return blob;
+}
+
+export async function teamModel(row,control,blob) {
+  const file=blob||await previews.get(row,control);
   const urls=[];
   try {
     const maps=[];

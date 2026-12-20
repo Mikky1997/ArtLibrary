@@ -47,6 +47,7 @@ VSVersionInfo(
     Invoke-CheckedTool $python @('-m','PyInstaller','--noconfirm','--onefile','--windowed',
         '--name',$name,'--version-file',$metadata,'--icon',(Join-Path $cache 'library.ico'),
         '--add-data',($desktop+';desktop'),
+        '--add-data',((Join-Path $PSScriptRoot 'blender_import.py')+';.'),
         '--add-data',((Join-Path $PSScriptRoot 'web\index.html')+';web'),
         '--add-data',((Join-Path $PSScriptRoot 'web\style.css')+';web'),
         '--add-data',((Join-Path $PSScriptRoot 'dist')+';dist'),

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1100" height="316" viewBox="0 0 1100 316" role="img" aria-labelledby="title desc">
+  <title id="title">Two ways to compare models in Art Library</title>
+  <desc id="desc">Three matching views fit one robot per pane. In one shared scene the robots stand together at their relative sizes.</desc>
+  <defs>
+    <linearGradient id="stage" x2="0" y2="1">
+      <stop stop-color="#24272e"/><stop offset="1" stop-color="#30343c"/>
+    </linearGradient>
+    <linearGradient id="highlight" x2=".2" y2="1">
+      <stop stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#13182d" stop-opacity=".28"/>
+    </linearGradient>
+    <g id="bot" fill="currentColor">
+      <ellipse cy="-2" rx="49" ry="6" fill="#13151b" opacity=".75"/>
+      <path d="M-17-39v20M17-39v20M-27-65l-12 25M27-65l12 25" stroke="#13182d" stroke-linecap="round" stroke-width="16"/>
+      <g id="side">
+        <rect x="4" y="-24" width="28" height="21" rx="8"/>
+        <rect x="4" y="-17" width="28" height="11" rx="5" fill="#e7ecff"/>
+        <rect x="26" y="-68" width="19" height="25" rx="9" transform="rotate(-18 35 -55)"/>
+        <circle cx="40" cy="-37" r="9" fill="#1b2337"/>
+      </g>
+      <use xlink:href="#side" transform="scale(-1 1)"/>
+      <rect x="-27" y="-74" width="54" height="45" rx="14"/>
+      <rect x="-21" y="-69" width="42" height="35" rx="11" fill="#e7ecff"/>
+      <circle cy="-51" r="12" fill="#172035"/>
+      <circle cy="-51" r="7" fill="none" stroke="currentColor" stroke-width="3"/>
+      <rect x="-45" y="-121" width="90" height="30" rx="14" fill="#151c31"/>
+      <rect x="-41" y="-140" width="82" height="67" rx="23"/>
+      <rect x="-41" y="-140" width="82" height="67" rx="23" fill="url(#highlight)"/>
+      <rect x="-34" y="-129" width="68" height="46" rx="16" fill="#0b1327"/>
+      <path d="M-16-112v10M16-112v10M-4-99q4 5 8 0" stroke="#97faff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    </g>
+    <g id="comet" color="#ff9a3e">
+      <path d="M-18-135l-8-15-9 5 7 15M18-135l8-15 9 5-7 15" stroke="currentColor" fill="none" stroke-width="8" stroke-linejoin="round"/>
+      <use xlink:href="#bot"/>
+    </g>
+    <g id="echo" color="#b894ff">
+      <path d="M-30-129q-10-65 15-6M30-129q10-65-15-6" fill="currentColor"/>
+      <use xlink:href="#bot"/>
+    </g>
+    <g id="dew" color="#3cd8c5">
+      <path d="M-14-130l-10-23M14-130l10-23" stroke="#151c31" stroke-width="5"/>
+      <circle cx="-24" cy="-153" r="7" fill="#f7ff9c"/><circle cx="24" cy="-153" r="7" fill="#ffc264"/>
+      <use xlink:href="#bot"/>
+    </g>
+    <g id="panel">
+      <rect width="540" height="316" rx="18" fill="#1b1d22"/>
+      <path d="M0 64H540V273H0Z" fill="url(#stage)"/>
+    </g>
+  </defs>
+  <use xlink:href="#panel"/><use xlink:href="#panel" x="560"/>
+  <path d="M180 64V273M360 64V273" stroke="#535965"/>
+  <path d="M594 248H1066" stroke="#727f91" stroke-dasharray="5 5"/>
+  <use xlink:href="#comet" x="90" y="248"/>
+  <use xlink:href="#echo" x="270" y="248"/>
+  <use xlink:href="#dew" x="450" y="248"/>
+  <use xlink:href="#comet" transform="translate(695 248) scale(.76)"/>
+  <use xlink:href="#echo" transform="translate(830 248) scale(1.06)"/>
+  <use xlink:href="#dew" transform="translate(965 248) scale(.88)"/>
+  <g font-family="Segoe UI,Arial,sans-serif" fill="#f4f6fc" font-size="25" font-weight="600">
+    <text x="24" y="41">Linked views</text>
+    <text x="584" y="41">Shared scene</text>
+    <g fill="#a9cfff" text-anchor="end" font-size="19">
+      <text x="516" y="40">Fit each</text>
+      <text x="1076" y="40">Relative size</text>
+    </g>
+    <g text-anchor="middle" fill="#cdd3de" font-size="18" font-weight="400">
+      <text x="270" y="300">Rotate, pan and zoom across panes</text>
+      <text x="830" y="300">View all three through one camera</text>
+    </g>
+  </g>
+</svg>

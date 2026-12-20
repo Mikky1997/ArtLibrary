@@ -26,6 +26,15 @@ assert.equal(cache.bytes,0);
 assert.equal(cache.files.size,0);
 console.log('Passed 256 MiB eviction, reuse, concurrent requests, revision isolation and release.');
 
+const owner={cancelled:false,run:async()=>{throw Error('Cancelled')}};
+const first=cache.get({id:'peer-3',version:'shared'},owner);
+const other=get(3,'shared');
+owner.cancelled=true;
+await assert.rejects(first,/Cancelled/);
+assert.equal((await other).size,2*1024*1024);
+cache.clear();
+console.log('Passed independent cancellation with a shared texture.');
+
 // Exercise large budgets without allocating a gigabyte in the test process.
 globalThis.fetch=async()=>({ok:true,headers:new Headers(),arrayBuffer:async()=>({byteLength:90*1024**2})});
 for(const mb of [1024,512,256]){

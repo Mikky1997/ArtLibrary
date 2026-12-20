@@ -1,5 +1,6 @@
 """Run the standalone EXE from a plain folder and a disposable project without touching the desktop."""
 import json
+import os
 from contextlib import contextmanager
 from pathlib import Path
 import shutil
@@ -23,7 +24,7 @@ APP=Path("Art Library")/asset_name(VERSION)
 
 def copy_launcher(temp):
     (temp/APP.parent).mkdir()
-    shutil.copyfile(ROOT/".art-cache/gallery/release"/APP.name,temp/APP)
+    shutil.copyfile(os.environ.get("STUDIO_TEST_EXE",ROOT/".art-cache/gallery/release"/APP.name),temp/APP)
 
 
 @contextmanager
@@ -81,7 +82,7 @@ def reconnect(temp,browser):
 def standalone(temp, browser):
     release=ROOT/".art-cache/gallery/release"
     exe=temp/asset_name(VERSION)
-    shutil.copyfile(release/exe.name, exe)
+    shutil.copyfile(os.environ.get("STUDIO_TEST_EXE",release/exe.name), exe)
     with socket.socket() as s:
         s.bind(("127.0.0.1",0))
         port=s.getsockname()[1]
@@ -179,6 +180,16 @@ def run(temp,game,browser):
         expect(page.locator("#currentPart")).to_have_text("Hair 6")
         page.click("#wholeModel")
         page.click("#toggleParts")
+        page.locator(".compareMark").click()
+        page.locator("#compareOpen").click()
+        comparison=page.locator("#comparison")
+        expect(comparison.locator(".clipStrip")).to_be_visible()
+        comparison.get_by_role("button",name="Solid",exact=True).click()
+        comparison.get_by_role("button",name="Wireframe",exact=True).click()
+        expect(comparison.get_by_role("button",name="Open in Blender")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator(".picked")).to_have_count(1)
+        page.locator(".picked").click()
         if game:
             expect(page.locator("#details")).to_contain_text("No references",timeout=12000)
             scene=temp/"room.tscn"

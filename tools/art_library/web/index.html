@@ -50,6 +50,10 @@
         </div>
       </div>
       <div id="results"><div id="gallery" class="grid"></div><div class="empty" hidden></div></div>
+      <div id="compareTray" hidden>
+        <div id="comparePicks" aria-label="Selected models"></div>
+        <button class="primary" id="compareOpen" disabled>Compare</button>
+      </div>
       <div id="dropHint"><i data-icon="Upload"></i><span>Drop models or artwork here</span></div>
     </section>
     <section class="inspector" aria-label="Preview" id="inspector">
@@ -99,6 +103,8 @@
       <div id="details"></div>
     </section>
   </main>
+  <dialog id="comparison" aria-label="Compare models"></dialog>
+  <dialog id="blenderDialog" aria-label="Open in Blender"></dialog>
   <dialog id="folderDialog">
     <form id="folderForm">
       <h2>New folder</h2>

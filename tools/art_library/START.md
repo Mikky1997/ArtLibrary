@@ -6,7 +6,7 @@ Save the versioned Art Library EXE outside your game, for example in `C:\Tools\A
 
 Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit.
 
-In v1.0.4, **Quit Art Library** stops the service without confirmation and can interrupt unfinished work. If an update is installing, wait for it to finish before quitting. Open tabs show **Art Library has stopped**. You can close them or leave them open to reconnect automatically when you run the same installation again at the same address.
+**Quit Art Library** stops the service without confirmation and can interrupt unfinished work. If an update is installing, wait for it to finish before quitting. Open tabs show **Art Library has stopped**. You can close them or leave them open to reconnect automatically when you run the same installation again at the same address.
 
 The service normally stops 15 seconds after you close the last gallery tab. Reopening cancels shutdown. Active server requests can finish, but the browser renders shared thumbnails and queues imports. Leave the tab open until those jobs finish.
 
@@ -36,6 +36,33 @@ Your saved tabs follow the installation folder. The previous executable is retai
 - The gallery recognizes `Approved` and `Not Approved` wherever you already use them. Other folders work too. Changes from Manage file affect the files on disk. Trash has Undo. Explorer edits bypass the app's checks.
 - Drag to rotate a model and scroll to zoom. Double-click or press Space to expand. Escape returns to the gallery. Animation controls appear for embedded clips. A reusable visual effect can have its own folder under `Visual Effects` with `Preview.webm` or `Preview.mp4` and its supporting files.
 - **Where Used** appears in a Godot project. It checks saved references in the background. Save your scenes and resolve references before removing an asset. The index cannot see unsaved work or every runtime lookup.
+
+## Compare models
+
+1. Check the corner of one to three GLB or FBX cards. Click a checkmark again or remove a name from the selection strip to change your picks. Clicking the thumbnail still opens the regular preview.
+2. Browse other folders if you like. Each local or GitHub tab keeps its own selection while this page stays open. Returning to a tab restores its picks. A changed or removed model may need to be selected again.
+3. Press **Compare** to open the large window. Press Escape or the close button to return to your folder with the same picks.
+
+**Linked views** starts with each model fitted to its own pane. Drag to rotate, right-drag to pan and scroll to zoom all panes together. Choose **Unlink** to adjust one model, then **Link** to keep the alignment as you move them together.
+
+**Shared scene** places the models side by side on a common baseline. It starts in **Relative size**, which uses the units recorded in each file. Both layouts offer **Fit each** and **Relative size**. If a model has unknown units, the viewer fits each one and shows a warning.
+
+In either the regular viewer or Compare, choose **Textured** or **Solid**. Toggle **Wireframe** over either surface. It shows the triangles used for rendering, including diagonals across quads. **Original** preserves the source shading. **Flat** shows faces and **Smooth** averages normals at shared positions. In Compare, change **All models** to a model name to adjust just that one.
+
+Choose an embedded clip above each animated model. Use its own play button and slider or play and scrub the group together. **Sync progress** matches the fraction of each clip so that clips of different lengths reach their midpoints together. Moving an individual slider or playing one model independently turns sync off.
+
+GitHub Compare loads the selected previews and supported textures on demand. No checkout or permanent download is needed. Uncached files require an internet connection. A missing texture is listed above the model, which can still be inspected in Solid when its geometry is available. Use **Retry** to reload a failed model on its own.
+
+## Open in Blender
+
+Select **Open in Blender** in the viewer or Compare. In Compare, click a model name to make it active, then choose that model or all compared models. The app opens complete models in a fresh Blender scene, even from a part preview. A group appears side by side in separate collections. The source files, existing Blender sessions and preview settings stay separate.
+
+Art Library looks for Blender under Program Files. Use **Locate Blender** to choose an installed `blender.exe` if needed. The importer supports GLB and binary FBX. Materials and animation clips depend on what Blender can import. Review any missing textures before opening.
+
+For a GitHub tab, choose one of the following options.
+
+- **Open temporary copy** downloads the selected files for import and packs the imported images into the scene. Save a Blender project to keep your work.
+- **Download and open** keeps the source files and textures in a writable destination. Choose an existing library and folder or **Add local folder**. Check the displayed path before starting. Groups get one numbered folder per model. If a filename conflicts, choose another folder. Art Library never overwrites the existing file.
 
 ## Inspect model parts
 

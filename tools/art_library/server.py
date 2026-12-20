@@ -29,6 +29,7 @@ import previews
 import transfers
 import updates
 import lifetime
+import blender_bridge
 from catalog import MAX_BYTES, thumbnail, inspect_file, valid_name
 from bundles import purpose
 from libraries import Libraries, ReadOnly, absolute, default_assets, default_profile, installation, picker
@@ -213,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"saved":True})
             if url.path in {"/api/pick","/api/local","/api/options","/api/open","/api/remove",
                             "/api/select","/api/arrange","/api/destination",
-                            "/api/change","/api/copy","/api/scan"}:
+                            "/api/change","/api/copy","/api/scan","/api/blender","/api/pick-blender"}:
                 size=int(self.headers.get("Content-Length","-1"))
                 if not 0 < size <= 65536:
                     raise ValueError("Invalid request.")
@@ -222,6 +223,10 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Invalid request.")
                 if url.path == "/api/pick":
                     return self.json({"path":picker()})
+                if url.path == "/api/pick-blender":
+                    return self.json(blender_bridge.choose(hub.profile.parent))
+                if url.path == "/api/blender":
+                    return self.json(blender_bridge.open_models(hub,key,scope,request))
                 if url.path == "/api/local":
                     path = absolute(request["path"])
                     if request.get("detect"):

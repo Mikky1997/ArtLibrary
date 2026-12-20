@@ -39,5 +39,7 @@ export async function parseFBX(data, row) {
     original.dispose();
   }
   if (started) await loaded;
-  return {scene,animations:scene.animations};
+  // FBXLoader can return the only child in place of its original scene.
+  return {scene,animations:scene.animations,
+          unitScale:scene.userData.unitScaleFactor??scene.parent?.userData.unitScaleFactor};
 }

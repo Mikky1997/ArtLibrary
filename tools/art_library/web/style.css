@@ -360,3 +360,92 @@ form .error:empty {display:none}
 .download span {max-width:90%;overflow-wrap:anywhere;text-align:center}
 #previewDownload {position:absolute;inset:0;padding:10px}
 #placeholder button {pointer-events:auto}
+
+/* Preview and comparison controls */
+.viewer {container-type:inline-size}
+.displayBar,.compareGroup,.compareHead,.compareFoot,.comparePlayback,.clipStrip,#compareTray,#comparePicks {
+  display:flex;align-items:center;gap:6px;min-width:0
+}
+.displayBar,.compareGroup {gap:3px;background:#171819f5;padding:4px;border-radius:12px;border:1px solid #414347}
+.viewer .displayBar {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);box-shadow:0 3px 10px #0003}
+.viewer:has(.displayBar:not([hidden])) {padding-top:43px}
+.inspector .viewer:has(.displayBar:not([hidden])) {min-height:285px}
+.viewer:has(#transport:not([hidden])) .displayBar {bottom:65px}
+.viewer:has(.displayBar:not([hidden])) #model {height:calc(100% - 54px)}
+.viewer:has(.displayBar:not([hidden])):has(#transport:not([hidden])) #model {height:calc(100% - 108px)}
+.displayBar button,.compareGroup button,.displayBar label,.compareHead button,.compareFoot select,.comparePlayback button,.clipStrip button {
+  padding:7px 10px;font-size:13px;gap:6px;min-height:33px;color:#c9cbd0;white-space:nowrap
+}
+.displayBar svg,.compareHead svg,.blenderButton svg {width:16px;height:16px}
+.displayBar label {display:flex;align-items:center;padding:0 0 0 9px;border-left:1px solid var(--line)}
+.displayBar label select {border:0;background:transparent;width:auto;padding:6px 1px;font-size:13px}
+.displayBar option {background:var(--panel)}
+.displayBar [aria-pressed=true],#comparison [aria-pressed=true] {background:#284369;color:#dfedff}
+.displayBar [aria-pressed=mixed] {color:var(--tint);box-shadow:inset 0 -2px var(--blue)}
+.blenderButton {background:#191a1bea;border:1px solid #484848;font-size:13px;white-space:nowrap}
+.blenderButton svg:first-child {color:#ffb171}
+.viewActions .blenderButton {min-height:34px;padding:6px 10px}
+@container(max-width:470px){.viewer .displayBar span {display:none}}
+@container(max-width:285px){.viewer .displayBar button {padding:6px}.viewer .displayBar label svg{display:none}.viewActions .blenderButton{font-size:0;gap:0}}
+.modelCard {position:relative;min-width:0;display:flex}
+.modelCard .tile {width:100%}
+.list .modelCard .tile {padding-right:40px}
+.compareMark {position:absolute;top:9px;right:9px;border:1px solid #888b91;background:#1c1d20bb;border-radius:7px;width:25px;height:25px;padding:3px}
+.compareMark svg {visibility:hidden;stroke-width:2.6}
+.compareMark:hover svg {visibility:visible;opacity:.45}
+.compareMark[aria-pressed=true] {background:var(--blue);border-color:#80adf5}
+.compareMark[aria-pressed=true] svg {visibility:visible;opacity:1}
+.modelCard:has(.compareMark[aria-pressed=true]) .tile {border-color:#669eef}
+.list .compareMark {top:50%;transform:translateY(-50%)}
+#compareTray {background:#202329;border-top:1px solid #3a4555;padding:10px var(--pad);gap:12px}
+#compareTray:not([hidden]) + #dropHint {display:none}
+#comparePicks {flex:1;gap:5px}
+.picked {min-width:0;background:#303743;color:#d5e6ff;padding:7px 8px;gap:4px;font-size:12px}
+.picked svg {width:13px;height:13px}
+#compareOpen {flex:none;padding:7px 12px;font-size:13px;min-height:34px}
+#comparison {width:96vw;max-width:none;height:94dvh;max-height:none;padding:0;overflow:auto;background:#1e1f21}
+#comparison[open] {display:flex;flex-direction:column}
+.compareHead,.compareFoot,.comparePlayback {padding:12px 16px;gap:12px;flex-wrap:wrap;justify-content:center}
+.compareHead {border-bottom:1px solid var(--line);justify-content:flex-start}
+.compareHead h2 {margin-right:10px;font-size:18px}
+.compareHead .blenderButton {margin-left:auto}
+.compareNames {display:flex}
+.compareItem {min-width:0;flex:1;text-align:center;padding:9px}
+.compareName {max-width:100%;display:inline-block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;padding:6px 12px;color:#c1c4cb;font-size:13px}
+.compareStage {min-height:185px;flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse,#383a3f,#232426)}
+.compareStage canvas,.comparePanes,.compareWhole {position:absolute;inset:0;width:100%;height:100%}
+.comparePanes {display:flex}
+.compareWhole,.comparePane {cursor:grab;touch-action:none}
+.compareWhole:active,.comparePane:active {cursor:grabbing}
+.comparePane {flex:1;min-width:0}
+.comparePane + .comparePane {border-left:1px solid #54555b}
+.comparePane.current:not(:only-child) {box-shadow:inset 0 2px var(--tint)}
+.compareInfo:empty,.compareInfo .download:empty {display:none}
+.missingMap {display:block;color:#ffce92;max-height:70px;overflow:auto;overflow-wrap:anywhere;font-size:12px}
+.compareFoot {border-top:1px solid var(--line)}
+.compareFoot>select {width:auto;max-width:165px}
+.sizeNote {font-size:12px;color:#ffce92}
+.comparePlayback {border-top:1px solid var(--line);padding:7px}
+.comparePlayback input,.clipStrip input {padding:0;accent-color:var(--tint);max-width:360px;flex:1;min-width:38px}
+.clipStrip {justify-content:center;margin-top:6px}
+.clipStrip select {font-size:12px;padding:5px;max-width:42%}
+.clipStrip button {font-size:12px;padding:5px}
+#blenderDialog[open],.blendFields {display:grid;gap:12px}
+#blenderDialog footer {justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#blenderDialog .error:empty {display:none}
+#blenderDialog .repoName {max-height:110px;overflow:auto}
+@media(max-width:930px){
+  .compareHead,.compareFoot {padding:8px;gap:6px}
+  .compareFoot .displayBar span {display:none}
+  .compareItem {padding:6px 3px}
+  .clipStrip {flex-wrap:wrap}
+  .clipStrip select {width:90%;max-width:100%}
+}
+@media(max-width:640px){
+  #comparison {width:99vw;height:97dvh}
+  .compareHead h2 {display:none}
+  .compareHead .compareGroup {order:4}
+  .compareHead button,.compareGroup button,.displayBar button {padding:5px 7px}
+  .compareFoot>select {max-width:118px}
+  #compareTray {padding:6px}
+}

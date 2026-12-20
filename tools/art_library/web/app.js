@@ -2,10 +2,13 @@ import {createElement, ArrowLeft, Box, Music, Film, ChevronRight, Copy, FileSear
         Layers, LayoutGrid, List, Maximize2, Minus, PanelLeft, Plus, RefreshCw,
         RotateCcw, Search, Upload} from 'lucide';
 import {createViewer, clearTiles, modelTile} from './models.js';
+import {displayBar} from './display.js';
+import {comparison} from './compare.js';
+import {blenderButton} from './blender.js';
 import {directoryItems,dropItems} from './drop.js';
 import {partBrowser} from './parts.js';
 import {publisher} from './publish.js';
-import {previews,transfer,mediaPath as url} from './downloads.js';
+import {previews,transfer,remoteDetails,mediaPath as url} from './downloads.js';
 import {sharing,fillFolders,getLibrary} from './share.js';
 import {importEditor} from './edit.js';
 import {fileActions} from './actions.js';
@@ -56,6 +59,15 @@ let expandedCategories=new Set();
 const locations=new Map();
 const files = $('#files'), search = $('#search'), full = $('#full'), stage = $('#stage');
 const img = $('#art'), canvas = $('#model'), placeholder = $('#placeholder');
+const display=displayBar(change=>{
+  const state=viewer?.style(change);
+  if(state)display.reflect([state]);
+});
+display.bar.hidden=true;
+$('.viewer').append(display.bar);
+function updateTabs(tabs){library.tabs=tabs;shares.tabs(library)}
+const blender=(models,active)=>blenderButton({models,active,source:library,post,toast,updateTabs});
+const compare=comparison({$,tag,button,press,toast,blender});
 let download, selection=0;
 let zoom=1, tx=0, ty=0, drag, temporary, previewKey;
 function transform() {
@@ -106,6 +118,8 @@ async function present(row) {
   let inflight;
   const model = ['GLB','FBX'].includes(row?.format);
   parts.clear();
+  display.bar.hidden=true;
+  $('#previewBlender')?.remove();
   viewer?.clear();
   if(mediaURL) {URL.revokeObjectURL(mediaURL);mediaURL=null}
   img.onload=img.onerror=null;img.removeAttribute('src');
@@ -140,15 +154,8 @@ async function present(row) {
     try {
       placeholder.hidden=true;
       download=inflight=transfer($('#previewDownload'),library.token);
-      const blob=await previews.get(row,inflight);
+      const blob=await remoteDetails(row,library,inflight);
       if (request!==selection) return;
-      const query=new URLSearchParams({tab:library.tab,scope:library.scope,id:row.id,v:row.version});
-      const response=await fetch('/api/details?'+query,{cache:'no-store'});
-      const meta=await response.json();
-      if (request!==selection) return;
-      if (!response.ok) throw Error(meta.error);
-      Object.assign(row,meta);
-      for(const map of row.maps||[])map.route=row.route;
       if(!temporary && model) {
         // External textures become part of the model once we know its bindings.
         const attached=new Set(row.maps.filter(m=>m.id).map(m=>m.id));
@@ -177,7 +184,13 @@ async function present(row) {
       viewer ||= createViewer(canvas);
       await viewer.show(row,$('#transport'),inflight);
       inflight?.finish();
-      if(request===selection) {placeholder.hidden=true;modelTools()}
+      if(request===selection) {
+        placeholder.hidden=true;modelTools();
+        display.reflect([viewer.style({})]);
+        display.bar.hidden=false;
+        const open=blender([row],()=>0);open.id='previewBlender';
+        $('.viewActions').prepend(open);
+      }
     } catch(err) {
       fail(viewer?(err.message||'This model could not be previewed.'):'3D previews require WebGL 2. Check browser graphics acceleration.');
     }
@@ -370,7 +383,7 @@ function tile(row) {
   if(row.primary)holder.append(tag('span','primaryAsset','Main model'));
   el.append(holder,body);
   if (!peer) actions.mark(el,row);
-  return el;
+  return model && !row.error ? compare.wrap(el,row) : el;
 }
 
 function expandPath(path) {
@@ -444,6 +457,7 @@ function draw(resetScroll=false) {
   $('#scan').hidden=!library.project;
   search.disabled=!!library.empty;
   shares.tabs(library);
+  compare.bind(library);
   search.placeholder=peer?'Search repository':'Search library';
   const q=search.value.trim().toLowerCase();
   if(!library.folders.includes(category))category='';
@@ -680,6 +694,7 @@ search.oninput=()=>draw(true);
 $('#refresh').onclick=()=>openTab(library.tab);
 for (const b of document.querySelectorAll('[data-layout]')) b.onclick=()=>{layout=b.dataset.layout;draw(true)};
 document.onkeydown=e=>{
+  if($('#comparison').open || $('#blenderDialog').open)return;
   if(e.target===$('#partSearch') || parts.key(e))return;
   if (e.key==='Escape') $('.folders').classList.remove('open');
   if (document.querySelector('dialog[open]') || e.target===search) return;
@@ -692,7 +707,7 @@ document.onkeydown=e=>{
   }
 };
 const refreshPreviews=publisher(()=>library,toast);
-const shares=sharing({refreshPreviews,$,tag,button,post,toast,get:()=>library,open:openTab,updateTabs:tabs=>{library.tabs=tabs;shares.tabs(library)},settingsChanged:tab=>{
+const shares=sharing({refreshPreviews,$,tag,button,post,toast,get:()=>library,open:openTab,updateTabs,settingsChanged:tab=>{
   previews.clear();locations.delete(tab);
 }});
 const actions=fileActions({$,tag,button,post,toast,snapshot:()=>library,redraw:()=>draw(),changed:result=>{
