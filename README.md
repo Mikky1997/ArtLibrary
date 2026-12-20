@@ -50,14 +50,23 @@ Check the corner of one to three GLB or FBX cards. Keep browsing folders, unchec
 
 Each library tab remembers its own selection while the page stays open. Switch from a local folder to a GitHub tab and back to resume where you left off. A comparison always uses models from the current tab.
 
-![Linked views give each robot a separate pane. Shared scene places all three robots on one baseline at their relative sizes.](docs/compare-layouts.svg)
+### Linked views
+
+Each model starts in its own pane with **Fit each**. Drag to rotate, right-drag to pan and scroll to zoom all three together. Choose **Unlink** to line up one model, then **Link** to keep that adjustment.
+
+In this Starport example, select **Echo** from the **All models** menu and turn on **Solid** and **Wireframe**. Comet and Dewdrop keep their original materials.
+
+[![Art Library showing Comet, Echo and Dewdrop in linked panes, with a wireframe over Echo and synchronized Hover clips](docs/screenshots/compare-linked.png)](docs/screenshots/compare-linked.png)
+
+### Shared scene
+
+Switch to **Shared scene** to see the same robots side by side through one camera. This layout starts with **Relative size**. You can switch between **Fit each** and **Relative size** in either layout. If the file units are unknown, the viewer uses **Fit each**.
+
+[![Art Library showing the three Starport robots together with Textured and Relative size selected](docs/screenshots/compare-shared.png)](docs/screenshots/compare-shared.png)
 
 | What you want to check | Controls |
 | --- | --- |
-| Compare silhouettes from the same angle | **Linked views** starts with **Fit each**. Drag to rotate, right-drag to pan and scroll to zoom. **Unlink** to align one model, then **Link** to keep that adjustment as you move them together. |
-| Check proportions | **Shared scene** starts with **Relative size** and one camera. Both layouts let you switch sizes. If file units are unknown, the viewer falls back to **Fit each**. |
 | Inspect the mesh | Switch between **Solid** and **Textured**. Toggle **Wireframe** over either surface to see the triangles. Choose **Original**, **Flat** or **Smooth** shading. These controls also work in the regular preview. |
-| Inspect one model differently | Change **All models** to **Echo** and turn on **Solid** and **Wireframe**. Comet and Dewdrop keep their own materials. |
 | Compare animations | Pick a clip for each model. Play or scrub individually or together. **Sync progress** keeps clips of different lengths at the same percentage of their cycle. |
 
 GitHub comparisons fetch the selected previews and supported textures on demand. You can compare without a checkout or a permanent copy. If a texture is missing, inspect the geometry in **Solid**. Use **Retry** on a failed model while the others stay open.
