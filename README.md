@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.7/ArtLibrary-1.0.7.exe"><strong>Download Art Library 1.0.7 for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe"><strong>Download Art Library for Windows x64</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
   &nbsp; · &nbsp;
@@ -30,7 +30,7 @@
 
 ## Open a project
 
-1. Save [ArtLibrary-1.0.7.exe](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.7/ArtLibrary-1.0.7.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
+1. Save [ArtLibrary.exe](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe) in a permanent folder outside your game. Double-click the EXE to launch Art Library in your browser.
 2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
 3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
 
@@ -84,6 +84,10 @@ Blender is optional. The [Blender guide](tools/art_library/START.md#open-in-blen
 ## Windows tray and updates
 
 Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit. Closing the last gallery tab normally stops the service after 15 seconds. Reopen it during that time to keep the session running.
+
+Pin `ArtLibrary.exe` to the taskbar as **Art Library**. The running version appears below **Art Library** in the web app. During an update, this space shows download progress.
+
+Updates keep the EXE filename so shortcuts keep working. If a taskbar pin still shows **Art Library 1.0**, unpin that shortcut and pin the updated EXE once.
 
 The tray has one **Quit Art Library** command. It stops the service without confirmation, so let imports and thumbnail generation finish first. Open tabs show **Art Library has stopped** and reconnect automatically when you reopen the same installation at the same address.
 
@@ -179,7 +183,7 @@ pwsh -File tools/art_library/build.ps1
 .art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
 ```
 
-Double-click `.art-cache\gallery\release\ArtLibrary-1.0.7.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
+Double-click `.art-cache\gallery\release\ArtLibrary.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
 
 ## Development
 
@@ -200,7 +204,7 @@ node tools/art_library/test_downloads.mjs
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_viewer_compare.py
 uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary-1.0.7.exe"
+uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary.exe"
 ```
 
 Use the same Playwright and Pillow environment for `test_preview_browser.py` and `test_parts_browser.py`. The optional `test_viewer_performance.py` measures the comparison viewer on a software renderer. Add `--gpu` to measure both layouts at 1920 × 1080 using browser hardware acceleration.
@@ -215,6 +219,6 @@ The packaged release check also launches the Windows window offscreen and verifi
 
 ### Publishing updates
 
-Set `VERSION` in `tools/art_library/updates.py` before building and update the versioned links above. Publish only `ArtLibrary-MAJOR.MINOR.PATCH.exe` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH`. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
+Set `VERSION` in `tools/art_library/updates.py` before building. Publish `ArtLibrary.exe` on a stable GitHub release tagged `vMAJOR.MINOR.PATCH`. For updaters through 1.0.7, attach the identical file as `ArtLibrary-MAJOR.MINOR.PATCH.exe` and verify both digests before publishing. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
 
 </details>

@@ -1,10 +1,12 @@
 # Art Library in your browser
 
-Save the versioned Art Library EXE outside your game, for example in `C:\Tools\Art Library`. Double-click it to start the gallery in your browser.
+Save `ArtLibrary.exe` outside your game, for example in `C:\Tools\Art Library`. Double-click it to start the gallery in your browser.
 
 ## Reopen or quit
 
 Click the Art Library tray icon to reopen the gallery. Right-click to see the running version, check for updates or quit.
+
+A Windows taskbar pin can keep an old label such as **Art Library 1.0**. Check the running version under **Art Library** at the top left or in the tray menu by the clock. To refresh an old pin after updating to 1.0.8 or later, unpin that shortcut and pin the updated EXE. Updates keep the launcher path intact. Older installations can keep their original versioned filename.
 
 **Quit Art Library** stops the service without confirmation and can interrupt unfinished work. You can quit while an update is downloading. During the final launcher check and replacement, wait for installation to finish. Open tabs show **Art Library has stopped**. You can close them or leave them open to reconnect automatically when you run the same installation again at the same address.
 

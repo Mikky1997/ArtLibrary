@@ -11,19 +11,27 @@ async function version() {
 export async function startupUpdates($,post,toast,token) {
   let info;
   try {info=await version()} catch {return}
+  const running=$('#runningVersion'),manual=$('#appVersion');
+  running.textContent='v'+info.version;
+  manual.setAttribute('aria-describedby',running.id);
+  manual.title='Art Library '+info.version+(info.enabled?' · Check for updates':'');
   const requested=location.hash==='#updates';
   if(requested)history.replaceState(null,'',location.pathname+location.search);
   if(requested && !info.enabled)toast('Update checks are disabled for this session.');
-  if(!info.enabled)return;
+  if(!info.enabled){
+    manual.setAttribute('aria-label','Art Library');
+    return;
+  }
   const dialog=$('#updateDialog'), title=$('#updateHeading'), label=$('#updateVersion');
   const status=$('#updateStatus'),keep=$('#keepVersion'),install=$('#installUpdate');
-  const auto=$('#autoUpdate'),manual=$('#appVersion');
+  const auto=$('#autoUpdate');
   const panel=$('#updateDownload'),hide=$('#hideUpdate'),badge=$('#updateBadge');
   const call=(action,name='',headers={})=>post('update',{action,name},'{}',headers);
   let offer, busy=false, downloading=false, deferred=false;
   function notify(text){
     badge.textContent=text;
     badge.hidden=!text;
+    running.hidden=!!text;
     manual.setAttribute('aria-label',text?'Art Library · '+text:'Check for updates');
   }
   function lock(value) {
@@ -175,7 +183,6 @@ export async function startupUpdates($,post,toast,token) {
     lock(false);
     auto.disabled=true;
   };
-  manual.title='Art Library '+info.version+' · Check for updates';
   manual.onclick=()=>{
     if(downloading || !badge.hidden){
       if(!dialog.open)dialog.showModal();

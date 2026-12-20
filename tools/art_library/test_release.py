@@ -15,11 +15,11 @@ from playwright.sync_api import sync_playwright,expect
 
 from test_gallery import ROOT,EDGE,OUT
 from test_team_browser import animated
-from updates import VERSION, asset_name
+from updates import VERSION, ASSET_NAME
 from lifetime import Pages, tray_command
 from server import LocalServer
 
-APP=Path("Art Library")/asset_name(VERSION)
+APP=Path("Art Library")/ASSET_NAME
 
 
 def copy_launcher(temp):
@@ -81,7 +81,7 @@ def reconnect(temp,browser):
 
 def standalone(temp, browser):
     release=ROOT/".art-cache/gallery/release"
-    exe=temp/asset_name(VERSION)
+    exe=temp/ASSET_NAME
     shutil.copyfile(os.environ.get("STUDIO_TEST_EXE",release/exe.name), exe)
     with socket.socket() as s:
         s.bind(("127.0.0.1",0))
@@ -155,6 +155,8 @@ def run(temp,game,browser):
                 time.sleep(.12)
         assert initial['cacheMB']==256
         page.goto(url)
+        expect(page.locator("#runningVersion")).to_have_text("v"+VERSION)
+        expect(page.locator("#runningVersion")).to_be_visible()
         button=lambda name:page.get_by_role("button",name=name,exact=True)
         if not game:
             assert initial["empty"]

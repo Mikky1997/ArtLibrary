@@ -11,7 +11,7 @@ from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
 from test_gallery import ROOT, EDGE, OUT
-from updates import VERSION, asset_name
+from updates import VERSION, ASSET_NAME
 
 
 # This entry point is compiled only in a temporary folder. Neither the test launcher
@@ -52,17 +52,19 @@ def exercise(temp, package):
     entry=temp/"fixture.py"
     entry.write_text(FIXTURE)
     subprocess.run([cache/"venv/Scripts/python.exe","-m","PyInstaller","--windowed","--onefile",
-                    "--name","Open Studio","--paths",source,"--log-level","WARN",
+                    "--name",Path(ASSET_NAME).stem,"--paths",source,"--log-level","WARN",
                     "--add-data",str(source/"dist")+";dist","--add-data",str(source/"web")+";web",
                     "--distpath",temp,entry],cwd=temp,check=True)
-    exe=temp/"Open Studio.exe"
+    exe=temp/ASSET_NAME
     original=exe.read_bytes()
     data=package.read_bytes()
     (temp/"release.exe").write_bytes(data)
     from updates import Release
     item=Release(VERSION,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
-    asset=dict(name=asset_name(VERSION),state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
-    (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[asset])))
+    asset=dict(name=ASSET_NAME,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
+    legacy_name=f"ArtLibrary-{VERSION}.exe"
+    legacy=dict(asset,name=legacy_name,browser_download_url=item.url.removesuffix(ASSET_NAME)+legacy_name)
+    (temp/"release.json").write_text(json.dumps(dict(tag_name="v"+VERSION,draft=False,prerelease=False,assets=[legacy,asset])))
     profile=temp/"settings"
     profile.mkdir()
     art=temp/"My Art"
@@ -91,6 +93,9 @@ def exercise(temp, package):
             page.goto(url)
             dialog=page.locator("#updateDialog")
             manual=page.locator("#appVersion")
+            running=page.locator("#runningVersion")
+            expect(running).to_have_text("v0.0.1")
+            expect(running).to_be_visible()
             expect(page.locator(".libraryTab")).to_have_text("My characters")
             expect(manual).to_be_enabled()
             expect(dialog).to_be_hidden()
@@ -133,10 +138,12 @@ def exercise(temp, package):
             page.keyboard.press("Escape")
             expect(dialog).to_be_hidden()
             expect(page.locator("#updateBadge")).to_contain_text("%")
+            expect(running).to_be_hidden()
             page.locator("#search").fill("still browsing")
             manual.click()
             page.get_by_role("button",name="Cancel download").click()
             expect(dialog).to_contain_text("Download cancelled")
+            expect(running).to_be_visible()
             assert exe.read_bytes()==original
             assert not list(temp.glob(".art-library-update-*"))
             page.get_by_role("button",name="Retry").click()
@@ -150,6 +157,8 @@ def exercise(temp, package):
             manual.click()
             page.get_by_role("button",name="Install update").click()
             expect(manual).to_have_attribute("title","Art Library "+VERSION+" · Check for updates",timeout=70000)
+            expect(running).to_have_text("v"+VERSION)
+            expect(running).to_be_visible()
             expect(page.locator(".libraryTab")).to_have_text("My characters")
             expect(dialog).to_be_hidden()
             browser.close()

@@ -16,7 +16,8 @@ from urllib.parse import urlsplit
 import transfers
 
 
-VERSION = "1.0.7"
+VERSION = "1.0.8"
+ASSET_NAME = "ArtLibrary.exe"
 REPO = "Mikky1997/ArtLibrary"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 LIMIT = 96 * 1024**2
@@ -39,10 +40,6 @@ def read_body(response, limit, deadline, data=None):
         transfers.advance(len(chunk))
         data.extend(chunk)
     raise ValueError("Unexpected update size.")
-
-
-def asset_name(version):
-    return f"ArtLibrary-{version}.exe"
 
 
 def fetch(url, limit, timeout, partial=None):
@@ -111,7 +108,7 @@ class Release:
 
     @property
     def url(self):
-        return f"https://github.com/{REPO}/releases/download/v{self.version}/{asset_name(self.version)}"
+        return f"https://github.com/{REPO}/releases/download/v{self.version}/{ASSET_NAME}"
 
 
 def latest():
@@ -121,7 +118,7 @@ def latest():
         return None
     if tuple(map(int,tag[1:].split("."))) <= tuple(map(int,VERSION.split("."))):
         return None
-    assets = [a for a in data["assets"] if a["name"]==asset_name(tag[1:]) and a["state"]=="uploaded"]
+    assets = [a for a in data["assets"] if a["name"]==ASSET_NAME and a["state"]=="uploaded"]
     if len(assets)==1:
         asset=assets[0]
         release=Release(tag[1:],asset["size"],asset.get("digest") or "")

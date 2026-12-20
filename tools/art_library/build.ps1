@@ -25,14 +25,16 @@ try {
     & (Join-Path $PSScriptRoot 'desktop.ps1') -Cache $cache
     $version = & $python -B -c "from updates import VERSION; print(VERSION)"
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version' }
-    $name = "ArtLibrary-$version"
+    $name = "ArtLibrary"
     $numbers = $version.Replace('.',',') + ',0'
     $metadata = Join-Path $cache 'version-info.txt'
+    # Windows uses FileDescription to name taskbar shortcuts. Keep dotted
+    # version numbers out of that label, including after in-place updates.
     @"
 VSVersionInfo(
  ffi=FixedFileInfo(filevers=($numbers),prodvers=($numbers),mask=63,flags=0,OS=0x40004,fileType=1,subtype=0,date=(0,0)),
  kids=[StringFileInfo([StringTable('040904B0',[
-   StringStruct('FileDescription','Art Library $version'),
+   StringStruct('FileDescription','Art Library'),
    StringStruct('FileVersion','$version'),
    StringStruct('ProductName','Art Library'),
    StringStruct('ProductVersion','$version'),
@@ -53,7 +55,13 @@ VSVersionInfo(
         '--add-data',((Join-Path $PSScriptRoot 'dist')+';dist'),
         '--copy-metadata','pillow','--specpath',$cache,'--workpath',(Join-Path $cache 'build'),
         '--distpath',$output,'--log-level','WARN',(Join-Path $PSScriptRoot 'server.py'))
-    Write-Output (Join-Path $output "$name.exe")
+    $launcher = Get-Item -LiteralPath (Join-Path $output "$name.exe")
+    $info = $launcher.VersionInfo
+    if ($info.FileDescription -cne 'Art Library' -or $info.ProductName -cne 'Art Library' -or
+        $info.OriginalFilename -cne 'ArtLibrary.exe' -or $info.FileVersion -ne $version -or $info.ProductVersion -ne $version) {
+        throw 'The launcher name or version does not match the release metadata.'
+    }
+    Write-Output $launcher.FullName
 }
 finally {
     Pop-Location

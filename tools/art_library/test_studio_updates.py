@@ -14,7 +14,7 @@ import transfers
 def release(version="2.0.0", content=b"MZ-test-only"):
     data=content
     item=updates.Release(version,len(data),"sha256:"+hashlib.sha256(data).hexdigest())
-    asset=dict(name=updates.asset_name(version),state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
+    asset=dict(name=updates.ASSET_NAME,state="uploaded",digest=item.digest,size=item.size,browser_download_url=item.url)
     return dict(tag_name="v"+version,draft=False,prerelease=False,assets=[asset]),data
 
 
@@ -41,6 +41,19 @@ class UpdateTests(unittest.TestCase):
             self.assertIsNone(updates.latest())
         self.fetch.return_value=json.dumps(release("1.10.0")[0])
         self.assertEqual(updates.latest().version,"1.10.0")
+
+    def test_stable_launcher_ignores_legacy_copy_and_requires_exact_tag(self):
+        meta,_=release()
+        main,=meta["assets"]
+        url="https://github.com/Mikky1997/ArtLibrary/releases/download/v2.0.0/ArtLibrary.exe"
+        self.assertEqual((main["name"],main["browser_download_url"]),("ArtLibrary.exe",url))
+        legacy=dict(main,name="ArtLibrary-2.0.0.exe",browser_download_url=url.replace(".exe","-2.0.0.exe"))
+        self.fetch.return_value=json.dumps(dict(meta,assets=[legacy,main]))
+        self.assertEqual(updates.latest().url,url)
+        for assets in ([legacy],[main,main],[dict(main,browser_download_url=url.replace("v2.0.0","v1.0.0"))]):
+            self.fetch.return_value=json.dumps(dict(meta,assets=assets))
+            with self.assertRaisesRegex(ValueError,"verifiable"):
+                updates.latest()
 
     def test_skip_applies_to_one_release_and_manual_check_still_works(self):
         self.fetch.return_value=json.dumps(release()[0])
