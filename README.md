@@ -1,224 +1,73 @@
 <h1 align="center">Art Library</h1>
 
 <p align="center">
-  <strong>Browse game assets across local projects and GitHub.</strong><br>
-  Compare up to three 3D models, inspect their meshes and play their animations together.<br>
-  Open them in Blender or download just the assets you want to keep, textures included.
+  <strong>A Windows asset browser for local projects and GitHub repositories.</strong><br>
+  Compare 3D models, review animations and copy selected assets with their textures.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe"><strong>Download Art Library for Windows x64</strong></a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe"><strong>Download for Windows x64</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Try&nbsp;the&nbsp;demo</a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip">Starport demo project</a>
   &nbsp; · &nbsp;
-  <a href="tools/art_library/START.md">User&nbsp;guide</a>
+  <a href="tools/art_library/START.md">User guide</a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest">Release&nbsp;notes</a>
+  <a href="https://github.com/Mikky1997/ArtLibrary/releases/latest">Release notes</a>
 </p>
 
-[![Starport’s six companion robots in the gallery, with Comet selected in the 3D viewer and four project tabs open](docs/screenshots/gallery.png)](docs/screenshots/gallery.png)
+[![Art Library displaying six Starport models and a 3D preview of Comet](docs/screenshots/gallery.png)](docs/screenshots/gallery.png)
+
+## Browse across projects
+
+Open local folders and GitHub repositories in separate tabs. Search each library for models, textures, concept art, audio and video. Local libraries work offline.
 
 <p align="center">
-  <a href="#open-a-project">Local&nbsp;folders</a> &nbsp; · &nbsp;
-  <a href="#windows-tray-and-updates">Updates</a> &nbsp; · &nbsp;
-  <a href="#compare-up-to-three-models">Compare&nbsp;models</a> &nbsp; · &nbsp;
-  <a href="#open-in-blender">Blender</a> &nbsp; · &nbsp;
-  <a href="#browse-github-without-cloning">GitHub&nbsp;previews</a> &nbsp; · &nbsp;
-  <a href="#copy-an-asset-between-projects">Copy&nbsp;assets</a> &nbsp; · &nbsp;
-  <a href="#see-which-godot-scenes-use-a-model">Godot&nbsp;scenes</a> &nbsp; · &nbsp;
-  <a href="#inspect-a-model-piece-by-piece">Model&nbsp;parts</a>
+  <img src="docs/screenshots/tabs.png" alt="Two local projects and two GitHub repositories open in Art Library">
 </p>
 
-## Open a project
+**Preview GitHub assets without cloning the repository.** Art Library loads the folder tree and available thumbnails first, then fetches models and textures on demand. Teams can [share thumbnails](tools/art_library/START.md#share-thumbnails) through the repository.
 
-1. Save [ArtLibrary.exe](https://github.com/Mikky1997/ArtLibrary/releases/latest/download/ArtLibrary.exe) in a writable folder outside your game. Double-click it to open Art Library in your browser. No installation is required.
-2. Choose **Open local folder** and select a project. Art Library looks for `assets` or `Assets`, scans its subfolders and displays supported files in a searchable gallery.
-3. To use a different root, select any folder and clear **Use the assets folder inside this project if present**. You can browse a whole project or just one folder, such as `Art/Characters`.
-
-**Keep the EXE in the same folder.** Art Library uses that location to find your saved tabs. Pin `ArtLibrary.exe` to the Windows taskbar once. [Updates](#windows-tray-and-updates) keep the same filename and location.
-
-Art Library follows changes on disk. Drop new artwork into an existing folder and it appears in the gallery. If you send a file to Trash in the app, you can choose **Undo**.
-
-Use **+ Add library** to open more projects. Drag tabs to reorder them or use **Library settings** to rename or close a tab. Art Library remembers your tabs on this PC. Closing a tab leaves its files in place.
-
-<p align="center">
-  <img src="docs/screenshots/add-library.png" alt="Add library offers Open local folder and Add GitHub repository" width="440">
-</p>
-
-> **Try it with the Starport robots.** Extract the [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip), open **Starport → Companions** and check **Comet**, **Echo** and **Dewdrop**. Press **Compare**, then **Play all** to watch the three robots hover.
+**Copy to library** transfers a model and its required textures to another project. Art Library checks for filename conflicts before copying and leaves the source files untouched.
 
 ## Compare up to three models
 
-Check the corner of one to three GLB or FBX cards. Keep browsing folders, uncheck a card or remove a name from the selection strip. The large viewer opens only when you press **Compare**. Press Escape to return to the gallery with your picks intact.
+Compare GLB and FBX models across folders in the same library. Each tab keeps its own selection during the session.
 
-Each library tab remembers its own selection while the page stays open. Switch from a local folder to a GitHub tab and back to resume where you left off. A comparison always uses models from the current tab.
+| Linked views | Shared scene |
+| :---: | :---: |
+| [![Three synchronized views with a wireframe overlay on Echo](docs/screenshots/compare-linked.png)](docs/screenshots/compare-linked.png) | [![Comet, Echo and Dewdrop shown at relative scale in one scene](docs/screenshots/compare-shared.png)](docs/screenshots/compare-shared.png) |
+| Rotate, pan and zoom in sync, or unlink cameras to adjust a single view. | View the models side by side on a common baseline through one camera. |
 
-### Linked views
+Both layouts support **Fit each** for comparing details and **Relative size** for checking scale. Use solid or textured surfaces with an optional wireframe overlay. Choose original, flat or smooth shading for one model or the group.
 
-Each model starts in its own pane with **Fit each**. Drag to rotate, right-drag to pan and scroll to zoom all three together. Choose **Unlink** to line up one model, then **Link** to keep that adjustment.
+Play and scrub clips individually or together. **Sync progress** keeps animations at the same point in their cycle, even when their durations differ.
 
-In this Starport example, select **Echo** from the **All models** menu and turn on **Solid** and **Wireframe**. Comet and Dewdrop keep their original materials.
+## Inspect model parts
 
-[![Art Library showing Comet, Echo and Dewdrop in linked panes, with a wireframe over Echo and synchronized Hover clips](docs/screenshots/compare-linked.png)](docs/screenshots/compare-linked.png)
+Isolate a mesh or group while keeping the full model intact. The [Starport demo](https://github.com/Mikky1997/ArtLibrary/releases/download/v1.0.0/Starport-Demo.zip) shows how Comet’s 45 parts fit together.
 
-### Shared scene
-
-Switch to **Shared scene** to see the same robots side by side through one camera. This layout starts with **Relative size**. You can switch between **Fit each** and **Relative size** in either layout. If the file units are unknown, the viewer uses **Fit each**.
-
-[![Art Library showing the three Starport robots together with Textured and Relative size selected](docs/screenshots/compare-shared.png)](docs/screenshots/compare-shared.png)
-
-| What you want to check | Controls |
-| --- | --- |
-| Inspect the mesh | Switch between **Solid** and **Textured**. Toggle **Wireframe** over either surface to see the triangles. Choose **Original**, **Flat** or **Smooth** shading. These controls also work in the regular preview. |
-| Compare animations | Pick a clip for each model. Play or scrub individually or together. **Sync progress** keeps clips of different lengths at the same percentage of their cycle. |
-
-GitHub comparisons fetch the selected previews and supported textures on demand. You can compare without a checkout or a permanent copy. If a texture is missing, inspect the geometry in **Solid**. Use **Retry** on a failed model while the others stay open.
+| Complete model · 7 groups | Helmet · 12 parts |
+| :---: | :---: |
+| [![Comet with the model's seven mesh groups](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Isolated helmet with individual visor, shell and light meshes](docs/screenshots/helmet.png)](docs/screenshots/helmet.png) |
 
 ## Open in Blender
 
-Choose **Open in Blender** from a preview to import the complete model, even when you're looking at a single part. In Compare, click a model's name and open it individually, or choose **All compared models**. The group opens side by side in a fresh Blender scene with one collection per model.
+Open a complete model or a comparison set in a fresh Blender scene. Each model gets its own collection. Rigged GLBs retain their skeletons and skin weights.
 
-Rigged GLBs keep their skeleton and skin weights in Blender. Blender also packs custom texture maps for later use in the Image Editor.
+For [GitHub imports](tools/art_library/START.md#open-in-blender), open a temporary copy or keep the source files and textures locally.
 
-For GitHub models, choose **Open temporary copy** to inspect the models and save your own Blender project, or **Download and open** to keep the source files and textures in a folder you choose. Existing files stay untouched.
+## Trace Godot references
 
-Blender is optional. The [Blender guide](tools/art_library/START.md#open-in-blender) covers locating the executable, GLB and binary FBX support, and texture handling.
-
-## Windows tray and updates
-
-The running version appears below **Art Library** at the top left. Art Library checks for updates on startup by default. Click the app name to check manually or change that setting.
-
-Select **Update now** to start the download. Progress appears under **Art Library**.
-
-- **Install right away.** Leave the prompt open and visible. Installation starts as soon as the download is verified.
-- **Install later.** Choose **Keep browsing**. Click the app name to cancel the download or choose **Install update** when ready.
-
-If a download times out, choose **Retry** to resume it. During installation, Art Library tests the new launcher, backs up the previous EXE and restarts with your saved tabs. See the [update guide](tools/art_library/START.md#update-art-library) for details.
-
-Click the tray icon by the clock to reopen the gallery. Right-click to see the version, check for updates or quit. **Quit Art Library** stops the service without confirmation, so let imports and thumbnail generation finish first. Closing the last gallery tab normally stops the service after 15 seconds.
-
-## Browse GitHub without cloning
-
-Imagine your team’s artist shares a repository with 200 characters. **Preview three, play their animations and save just one to your game.** You can do the same with a friend’s shared collection or one of your older projects.
+**Where Used** lists saved scenes and resources that reference an asset, including indirect references. Art Library blocks moves and deletions of referenced assets within the app. Unsaved edits and paths generated at runtime may be missing from the results.
 
 <p align="center">
-  <img src="docs/screenshots/tabs.png" alt="Starport and Orbit are local folders. CrewArt and Props are GitHub repositories. CrewArt has a read-only lock.">
+  <img src="docs/screenshots/usage.png" alt="Three Godot scenes reference Comet, with the matching line in Hangar.tscn expanded" width="520">
 </p>
 
-1. Select **+ Add library → Add GitHub repository** and paste the repository URL. Sign in with an account that can read it.
-2. Choose a folder on the default branch, such as `Game/Art`, or leave the path blank to browse the whole repository.
-3. Browse folders and shared thumbnails. Click a model to preview it or check several and press **Compare**. To save files in your project, use **Copy to library** or Blender’s **Download and open** option.
+## Windows and updates
 
-The lock on **CrewArt** means you have read access. You can still preview a model and copy it into **Orbit** without changing the artist’s original.
+Run `ArtLibrary.exe` from a writable folder outside your project. The portable app opens in your default browser. It requires 64-bit Windows and WebGL 2 for 3D previews. The executable is unsigned.
 
-## Copy an asset between projects
+Art Library checks for updates at startup by default. [In-place updates](tools/art_library/START.md#update-art-library) preserve the executable path and saved library tabs.
 
-Select **Copy to library**, choose a destination and folder, then check the path and click **Copy**. Art Library copies the whole model with its required textures, or a supported effect with its companion files. The copy is independent. Existing files are never overwritten.
-
-| Where you want the asset | How to put it there |
-| --- | --- |
-| **A local project** | Open a writable folder in another tab and select it as the destination. |
-| **Another GitHub repository** | With Write access, use **Link checkout** to connect its matching local Git folder. Copy there, then commit and push with your usual Git tools. |
-
-<details>
-<summary><strong>GitHub access, shared thumbnails and file limits</strong></summary>
-
-GitHub sign-in uses Git for Windows with Git Credential Manager. Choosing a folder filters the gallery. GitHub permissions still apply to the whole repository.
-
-Artists can enable [Share thumbnails](tools/art_library/START.md#share-thumbnails) and commit the generated previews. Teammates can then browse the collection before opening any models.
-
-Remote previews support regular Git files up to 100 MiB each. A copy including dependencies can be up to 256 MiB. For Git LFS, fetch the files with Git LFS and open the local checkout. See the [GitHub guide](tools/art_library/START.md#add-github-only-if-you-want-it).
-
-</details>
-
-## See which Godot scenes use a model
-
-Before replacing Comet, open the local **Starport** project and click **In Game · 3**. The **Where Used** panel lists **Hangar**, **Launch Pad** and **Workshop**. Expand Hangar to see the reference to Comet on line 5.
-
-<p align="center">
-  <img src="docs/screenshots/usage.png" alt="Where Used shows Comet in three saved scenes, with scenes/Hangar.tscn expanded to line 5">
-</p>
-
-Art Library scans saved Godot scenes and resources in the background, follows indirect references and updates the results as you save. It blocks moves and deletions of referenced assets inside the app.
-
-**Save before checking.** Unsaved changes and some paths built at runtime can escape detection. File Explorer bypasses these safeguards.
-
-## Inspect a model piece by piece
-
-Expand Comet and choose **Parts → Groups → Helmet**. You can inspect the helmet’s 12 pieces, right down to the visor and individual lights, then switch back to the full robot.
-
-| Comet · 45 parts in 7 groups | Helmet · 12 individual parts |
-| :---: | :---: |
-| [![Comet beside a list of seven groups including the helmet, antenna kit and power pack](docs/screenshots/parts.png)](docs/screenshots/parts.png) | [![Comet’s isolated helmet with thumbnails of the shell, visor, lights and other pieces](docs/screenshots/helmet.png)](docs/screenshots/helmet.png) |
-
-Search for a mesh or use the arrow keys to step through parts. The viewer uses the objects and groups stored in a GLB or FBX. A merged mesh stays together.
-
-## How teams use Art Library
-
-| Who | What they can do |
-| --- | --- |
-| **Solo developers** | Find a prop from an older game and copy it into a new project with its textures. |
-| **Artists** | Share a collection through GitHub so teammates can review models and animations as they work. |
-| **Level designers** | Trace a prop back to the saved Godot scenes that use it before changing the level. |
-| **Technical artists** | Compare triangle counts and materials, inspect textures and isolate individual meshes. |
-| **Audio and effects designers** | Listen to music and sound effects or watch recorded effect previews alongside concept art and models. |
-
-**Windows requirements** · 64-bit Windows and a modern browser with WebGL 2 for 3D. Local browsing works offline without an account, game engine, Python or Node.js. The launcher is unsigned. Run it again after a restart or when the local service shuts down.
-
----
-
-<details>
-<summary><strong>Build from source and run the tests</strong></summary>
-
-[Development notes](AGENTS.md)
-
-## Build a portable copy
-
-Use 64-bit Windows, PowerShell 7, Node.js with npm, uv and the .NET Framework 4.x compiler. The build uses Python 3.13, packages the viewer and downloads the pinned WebView2 SDK with a SHA-256 check. The target PC needs a browser and .NET Framework 4.6.2 or newer for the tray icon. Only the optional desktop window requires the WebView2 Runtime. Git for Windows with Git Credential Manager is optional for GitHub tabs.
-
-From the repository root run
-
-```powershell
-pwsh -File tools/art_library/build.ps1
-.art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/portable.py
-```
-
-Double-click `.art-cache\gallery\release\ArtLibrary.exe`. This file runs on its own. The packaging step checks that the standalone EXE starts and reports the expected version. Keep builds, personal settings, artist files and game projects outside this source history. The build needs no game checkout or sample library.
-
-## Development
-
-- [server.py](tools/art_library/server.py) launches the browser and serves the app on loopback. [Desktop.cs](tools/art_library/Desktop.cs) hosts the optional `--desktop` window.
-- [web](tools/art_library/web/) contains the interface, Three.js viewer and bounded preview cache. After editing the viewer, run `npm --prefix tools/art_library run build`.
-- [catalog.py](tools/art_library/catalog.py), [changes.py](tools/art_library/changes.py) and [reference_index.py](tools/art_library/reference_index.py) handle discovery, safe file changes and Godot references.
-- [libraries.py](tools/art_library/libraries.py) separates local and GitHub tabs. [github.py](tools/art_library/github.py) reads GitHub. [sharing.py](tools/art_library/sharing.py) lists a selected folder and installs independent local copies.
-
-For an optional development server run `.art-cache/gallery/venv/Scripts/python.exe -B tools/art_library/server.py --no-open --root C:\Path\To\Project`. The server prints its local address. Use a disposable project for edits.
-
-## Verify
-
-After building and packaging, run these checks with Microsoft Edge installed. They use temporary files and simulated GitHub accounts.
-
-```powershell
-.art-cache/gallery/venv/Scripts/python.exe -B -m unittest discover -s tools/art_library -p 'test_[cws]*.py'
-node tools/art_library/test_downloads.mjs
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_team_browser.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_viewer_compare.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_release.py
-uv run --isolated --python 3.13 --with playwright==1.66.0 --with pillow==12.2.0 python -B tools/art_library/test_update_browser.py ".art-cache/gallery/release/ArtLibrary.exe"
-```
-
-Use the same Playwright and Pillow environment for `test_preview_browser.py` and `test_parts_browser.py`. The optional `test_viewer_performance.py` measures the comparison viewer on a software renderer. Add `--gpu` to measure both layouts at 1920 × 1080 using browser hardware acceleration.
-
-With Blender installed, run the windowed rig test on a private Windows desktop and verify a background import and offline reopen. Omit `--windowed` and `--with pywin32` for the background checks alone.
-
-```powershell
-uv run --isolated --python 3.13 --with playwright --with pillow --with pywin32 python -B tools/art_library/test_compare_blender.py --windowed
-```
-
-The packaged release check also launches the Windows window offscreen and verifies shutdown. Set `STUDIO_TEST_EXE` to test a candidate from another directory. The updater test builds a disposable older launcher and upgrades it using your locally built EXE. The separate game integration check requires its original artwork. Neither credentials nor game assets are bundled here.
-
-### Publishing updates
-
-Set `VERSION` in `tools/art_library/updates.py` before building. Tag the GitHub release `vMAJOR.MINOR.PATCH` and attach only `ArtLibrary.exe`. Verify its SHA-256 digest before publishing the stable release. The updater checks the EXE against GitHub's SHA-256 digest and tests the new launcher before replacement. This trusts the project's GitHub release permissions. The launcher is unsigned.
-
-</details>
+[GitHub access and file limits](tools/art_library/START.md#add-github-only-if-you-want-it) · [System requirements](tools/art_library/START.md#requirements) · [Build and test from source](docs/DEVELOPMENT.md)
